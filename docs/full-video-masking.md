@@ -12,13 +12,15 @@ Ramsey's method is now the one both agents use for full videos.
 **Ramsey's method: keep the content, black out the rest of the desktop.** During a screen share, everything
 outside the shared content (the browser tabs and address bar, the menu bar, other windows, the dock, the
 desktop) is filled black. The slide, document or app being shown stays sharp and readable. Small extra boxes
-cover anything private that remains inside the content. This hides most accidental leaks (tabs, notifications,
-bookmarks, other apps) without smearing the thing the talk is about, so it fits the redaction.md rule.
+cover anything private that remains inside the content. Where it's used, this hides accidental leaks (tabs,
+notifications, bookmarks, other apps) without smearing the thing the talk is about, so it fits the
+redaction.md rule. It only applies to views with a `keep` box: a view without one is shown whole, and there
+the `masks` boxes are the only protection.
 
 ## The mask plan file
 
-Each talk gets one `Talk N - Mask plan.json`, in Ramsey's format. Times are `m:ss.sss` or `h:mm:ss.sss` on
-the **source** recording's timeline. Boxes are pixel corners `[x1, y1, x2, y2]` on the source frame.
+Each talk gets one `Talk N - Mask plan.json`, in Ramsey's format. Times are strings like `08:50.12` or
+`1:02:02.911` on the **source** recording's timeline (seconds as floats in `groupedMasks`). Boxes are pixel corners `[x1, y1, x2, y2]` on the source frame.
 (Read from Ramsey's Talk 3-7 plans and their rendered output; Ramsey's renderer itself is on his machine.)
 
 ```json
@@ -36,10 +38,17 @@ the **source** recording's timeline. Boxes are pixel corners `[x1, y1, x2, y2]` 
 - `views`: a screen-share interval. `bounds` is the screen-share area of the call layout; `keep` is the
   content box inside it. Inside `bounds`, everything outside `keep` is filled black. No `keep` means the
   whole `bounds` stays visible.
-- `masks`: extra boxes filled for an interval (a name, an inbox row, a face that isn't a presenter).
+- `masks`: extra boxes filled for an interval (a name, an inbox row, an audience member's tile).
+- `groupedMasks` (Talk 6): `{regions, intervals}`, one set of boxes reused over many intervals given in
+  float seconds.
+- `repairRanges`: intervals Ramsey re-checked or re-rendered by hand.
+- `keepCaptions`: keep the recording's caption track. Ramsey also exports a `Private captions.vtt` for review.
 - `playbackCheck`: times a person or agent looks at after rendering, at full size.
 
-## Rules
+Time outside every view isn't covered by this page. Ramsey's renderer runs on his machine, and its handling
+of those stretches hasn't been confirmed. Check those stretches by eye.
+
+## Workflow (decided 2026-12-11)
 
 - Mask the full video first, then trim it to the talk (from the speaker intro to the end of on-topic Q&A),
   then cut clips from the trimmed file. Never cut a clip from the unmasked source.
