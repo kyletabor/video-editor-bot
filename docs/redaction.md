@@ -46,3 +46,8 @@ If it does not, keep it.
 After that, look at each distinct screen at full size or zoomed in. Every sensitive
 word should be gone, and the screen should still be readable. A screen that is a grey
 smear fails the check, just as a readable client name does.
+
+## Full talk videos
+
+The full recording of a talk is masked differently: keep the shared content, black out the rest of the
+desktop. See [full-video-masking.md](full-video-masking.md).
