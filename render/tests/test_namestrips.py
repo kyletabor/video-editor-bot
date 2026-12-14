@@ -136,3 +136,14 @@ def test_a_strip_that_crosses_a_segment_cut_shows_on_both_sides(tmp_path):
     }
     assert out[2.7] > 20 and out[3.05] > 20 and out[3.4] > 20
     assert out[2.2] < 3 and out[3.95] < 3
+
+
+def test_a_strip_with_no_title_shows_the_name_alone():
+    image, (left, top, width, height) = draw_strip("Jim West", None, (1920, 1080))
+    _, (_, top2, _, height2) = draw_strip("Jim West", "Founder, Acme", (1920, 1080))
+    assert left == 72 and top + height == top2 + height2  # same bottom line as a titled strip
+    assert height < height2 - 30  # no empty title row left behind
+    # Nothing is drawn in the panel's lower part where a title would sit.
+    lower = image.crop((left + 30, top + height - 14, left + width - 4, top + height - 2)).convert("RGB")
+    assert len(set(lower.getdata())) <= 2
+    assert draw_strip("Jim West", "", (1920, 1080))[1] == (left, top, width, height)

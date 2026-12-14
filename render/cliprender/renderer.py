@@ -524,7 +524,7 @@ def render_clip(session, job, clip, selection, video_filter, burn_cues, framing=
         )
         for index, strip in enumerate(clip["name_strips"]):
             name = f"_strip-{index:02d}.png"
-            draw_strip(strip["name"], strip["title"], dimensions)[0].save(workspace / name)
+            draw_strip(strip["name"], strip.get("title"), dimensions)[0].save(workspace / name)
             strip_files.append(name)
     if theme is not None and captions and theme.caption_style:
         # The theme's font and colours first; a pip clip's margins (if any) still apply.

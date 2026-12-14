@@ -21,7 +21,8 @@ in speaker view prints the person's name in the lower-left corner of the frame, 
    someone else's face. A shot that leaves less than MIN_SECONDS is skipped for a later one.
 
 Only people listed in `people` get a strip: the host's guests and the host, never a member of
-the audience (Pipeline confidentiality) and never someone with no title to show.
+the audience (Pipeline confidentiality). A person with no known title gets "" and a strip that
+shows the name alone; never guess a title.
 """
 
 from __future__ import annotations
@@ -206,8 +207,9 @@ def place_strips(plan: dict, shots: list[Shot], people: dict[str, str], confirm=
                     continue
                 if confirm is not None and confirm(start) not in (None, name):
                     continue
-                strip = {"start": round(start, 3), "end": round(end, 3), "name": name,
-                         "title": people[name]}
+                strip = {"start": round(start, 3), "end": round(end, 3), "name": name}
+                if people[name]:  # no title known: the strip shows the name alone
+                    strip["title"] = people[name]
                 strips.append(strip)
                 done.add(name)
                 report.append({**strip, "clip": clip["id"]})
@@ -217,14 +219,16 @@ def place_strips(plan: dict, shots: list[Shot], people: dict[str, str], confirm=
 
 
 def check_people(value, where: str = "people") -> dict[str, str]:
-    """A framing file's `people`: {"Full Name": "Title, Company", ...}. Raises ValueError."""
+    """A framing file's `people`: {"Full Name": "Title, Company", ...}. Raises ValueError.
+
+    A title of "" means none is known: that person's strip shows the name alone."""
     if not isinstance(value, dict) or not value:
         raise ValueError(f'{where}: expected an object such as {{"Ada Lovelace": "CTO, Analytical"}}')
     out = {}
     for name, title in value.items():
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > NAME_LIMIT:
             raise ValueError(f"{where}: name {name!r} must be 1-{NAME_LIMIT} characters")
-        if not isinstance(title, str) or not title.strip() or len(title.strip()) > TITLE_LIMIT:
-            raise ValueError(f"{where}.{name}: title must be 1-{TITLE_LIMIT} characters")
+        if not isinstance(title, str) or len(title.strip()) > TITLE_LIMIT:
+            raise ValueError(f"{where}.{name}: title must be text of at most {TITLE_LIMIT} characters (\"\" for none)")
         out[" ".join(name.split())] = " ".join(title.split())
     return out
