@@ -104,7 +104,8 @@ def match_name(text: str, people) -> str | None:
     OCR drops spaces and adds stray marks ("--Ramseyjamoul ."), so both are compared as bare
     letters: at least MATCH of the name's letters must be found in order in the tag. A wrong
     face is worse than no strip, so a partial match that starts or ends inside a longer word
-    is refused ("Chad Cole" is not Chad Cox, "Benjamin Berg" is not Benjamin Beer), while a
+    is refused ("Chad Cole" is not Chad Cox, "Benjamin Berg" is not Benjamin Beer), and so is
+    one with a different letter in the middle ("Chad Fox", "Benjamin Bear"), while a
     whole name with background letters stuck to it ("Andrew Rademacherpae") is kept; and when
     the tag says the person is presenting (the picture is their screen, not their face). A
     refused read costs nothing: the shot is read again, and a later shot can still name them.
@@ -126,7 +127,10 @@ def match_name(text: str, people) -> str | None:
         first, last = where[blocks[0].b], where[blocks[-1].b + blocks[-1].size - 1]
         inside = (first > 0 and lowered[first - 1].isalpha()) or (
             last + 1 < len(lowered) and lowered[last + 1].isalpha())
-        if inside and found < len(want):
+        # A partial match may only miss letters (OCR drops them), never swap them: a foreign
+        # letter between the first and last matched one is another name ("Chad Fox").
+        span = blocks[-1].b + blocks[-1].size - blocks[0].b
+        if found < len(want) and (inside or span > found):
             continue
         if found / len(want) > score:
             best, score = name, found / len(want)

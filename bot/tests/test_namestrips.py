@@ -44,6 +44,10 @@ def test_match_name_refuses_near_namesakes_and_screen_shares():
     assert ns.match_name("Chad Cole", PEOPLE) is None
     assert ns.match_name("Chad Cook", PEOPLE) is None
     assert ns.match_name("Benjamin Berg", PEOPLE) is None
+    assert ns.match_name("Chad Fox", PEOPLE) is None
+    assert ns.match_name("Benjamin Bear", PEOPLE) is None
+    assert ns.match_name("Andrew Rademaker", PEOPLE) is None
+    assert ns.match_name("Chad Cx |", PEOPLE) == "Chad Cox"  # a dropped letter is still him
     assert ns.match_name("Ramsey Jamoul (Presentation)", PEOPLE) is None
     assert ns.match_name("Ramsey Jamoul is presenting", PEOPLE) is None
     assert ns.match_name("Chad Cox |", PEOPLE) == "Chad Cox"
