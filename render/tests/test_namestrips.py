@@ -147,3 +147,4 @@ def test_a_strip_with_no_title_shows_the_name_alone():
     lower = image.crop((left + 30, top + height - 14, left + width - 4, top + height - 2)).convert("RGB")
     assert len(set(lower.getdata())) <= 2
     assert draw_strip("Jim West", "", (1920, 1080))[1] == (left, top, width, height)
+    assert draw_strip("Jim West", "  ", (1920, 1080))[1] == (left, top, width, height)

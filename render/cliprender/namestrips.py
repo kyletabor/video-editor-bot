@@ -103,7 +103,7 @@ def draw_strip(name, title, size):
         name_face = font("bold", max(8, round(NAME_SIZE * s * fit)))
         title_face = font("mono", max(6, round(TITLE_SIZE * s * fit)))
         tracking = TRACKING * title_face.size
-        text = (title or "").upper()
+        text = (title or "").strip().upper()
         name_ascent, name_descent = name_face.getmetrics()
         title_ascent, title_descent = title_face.getmetrics()
         panel_w = (
