@@ -19,6 +19,15 @@ close tasks, and run `bd dolt push`. Never push to `main`.
 **Windows PowerShell 5.1** can't run `cmd1 && cmd2`. If that's your shell, run each
 command on its own.
 
+## Talk video standard (Kyle approved 2026-12-14)
+
+Every talk video the bot makes, reel or full session, opens on the Art of Intelligence intro with the
+recording date spelled out ("Recorded Friday, December 4, 2026") and shows a lower-third name strip
+(name + title) the first time each listed person is on camera: about 5 s, lower left above Meet's name
+tag, taken down early at a camera cut, never shown twice. The look is the approved Dec 4 pilot
+(`render/cliprender/namestrips.py`); placement is `bot/clipbot/namestrips.py`; how to run it is the
+clipbot skill's "talk video standard". Don't change the look or timing without a new pilot Kyle signs off.
+
 ## 1. Your lane
 
 > **2026-10-04: the two-agent lane experiment ended.** Kyle's agent may now edit any folder

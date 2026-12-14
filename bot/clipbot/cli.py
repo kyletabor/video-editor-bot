@@ -36,6 +36,7 @@ from . import captions as cap
 from . import cuts
 from . import framing as framingmod
 from . import llm
+from . import namestrips as nsmod
 from . import outline as outl
 from . import plan as planmod
 from . import probe as probemod
@@ -199,6 +200,59 @@ def _cut_summary(rep: cuts.CutReport) -> str:
     return f"-{rep.removed_seconds:.1f} s ({', '.join(parts)}) -> {_plural(len(rep.segments), 'segment')}{kept}"
 
 
+def require_tesseract() -> None:
+    if not shutil.which("tesseract"):
+        raise RuntimeError("name strips: tesseract (OCR) not found on PATH; brew install tesseract")
+
+
+def apply_name_strips(plan: dict, plan_path: Path, source: str, people: dict[str, str],
+                      cuts_file: str | None = None, threshold: float = nsmod.SCENE_THRESHOLD) -> list[dict]:
+    """Name strips (namestrips.py) into `plan`, in place, from what the video shows. Camera
+    cuts come from `cuts_file`, else `camera-cuts.txt` next to the plan, else are detected
+    and saved there."""
+    require_tesseract()
+    found = None
+    if cuts_file:  # given by hand: used as written
+        found = nsmod.load_cuts(cuts_file)
+    else:
+        cache, key = plan_path.parent / "camera-cuts.txt", nsmod.cuts_key(source, threshold)
+        if cache.is_file():
+            found = nsmod.load_cuts(cache, key)  # None when saved for another video or threshold
+        if found is None:
+            print(f"name strips: finding camera cuts in {source} (one pass over the video)", file=sys.stderr)
+            found = nsmod.detect_cuts(source, threshold)
+            nsmod.save_cuts(cache, found, key)
+    spans = [(float(s["start"]), float(s["end"])) for c in plan["clips"] for s in c["segments"]]
+    duration = float(plan["source"].get("duration_seconds") or max(b for _, b in spans))
+    def read(t: float) -> str:
+        return nsmod.read_name_tag(source, t)
+
+    shots = nsmod.shots_on_camera(found, duration, spans, people, read=read)
+    report = nsmod.place_strips(plan, shots, people, confirm=lambda t: nsmod.match_name(read(t), people))
+    for row in report:
+        print(f"name strip\t{row['name']}\t{_hms(row['start'])}-{_hms(row['end'])}\t{row['clip']}", file=sys.stderr)
+    missing = sorted(set(people) - {row["name"] for row in report})
+    if missing:
+        print(f"name strips: never on camera long enough: {', '.join(missing)}", file=sys.stderr)
+    return report
+
+
+def cmd_name_strips(a: argparse.Namespace) -> int:
+    """Add name strips to an existing plan (a reel or a full session), in place."""
+    plan_path = Path(a.plan)
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    planmod.validate(plan)
+    framing = framingmod.load_framing(a.framing)
+    if not framing.people:
+        raise ValueError(f'{a.framing}: no "people" to name (see clipbot/framing.py)')
+    report = apply_name_strips(plan, plan_path, a.cuts_from or plan["source"]["path"], framing.people,
+                               a.cuts, a.scene_threshold)
+    planmod.validate(plan)
+    plan_path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+    print(f"plan updated: {plan_path} ({len(report)} name strips; render it again)")
+    return 0
+
+
 def cmd_reel(a: argparse.Namespace) -> int:
     minutes = a.minutes if a.minutes is not None else 4.0  # target is advisory
     # The framing file, the style and the theme's name are read first: a typo in one of them must
@@ -218,6 +272,8 @@ def cmd_reel(a: argparse.Namespace) -> int:
     else:
         theme_spec, where = (framing.theme if framing else None), f"{a.framing}.theme"
     theme = themesmod.resolve(theme_spec, where) if theme_spec else None
+    if framing and framing.people:
+        require_tesseract()  # before the transcript and the moments, not after them
     info = probemod.probe(a.source)
     out_path = Path(a.out)
     out_dir = out_path.parent
@@ -344,6 +400,9 @@ def cmd_reel(a: argparse.Namespace) -> int:
             if framing and framing.music_fade_seconds is not None and style.music and style.music["kind"] == "cues":
                 print(f"framing: music_fade_seconds in {a.framing} ignored: a cue style carries its own fades",
                       file=sys.stderr)
+    if framing and framing.people:
+        # The standard look (namestrips.py): a name strip the first time each person is on camera.
+        apply_name_strips(plan, out_path, info.path, framing.people)
     planmod.validate(plan)
     title = plan["output"]["reel"]["intro"]["title"]  # what the viewer sees, framing applied
     out_path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
@@ -678,6 +737,15 @@ def main(argv: list[str] | None = None) -> int:
     psb.add_argument("--note", action="append", help="a line for the 'decisions for review' box at the top (repeatable)")
     psb.set_defaults(fn=cmd_storyboard)
 
+    pns = sub.add_parser("name-strips", help="name + title strips the first time each person is on camera")
+    pns.add_argument("plan", help="edit plan JSON to update in place (a reel or a full session)")
+    pns.add_argument("--framing", required=True, help='framing JSON with "people": {"Name": "Title, Company"}')
+    pns.add_argument("--cuts", default=None, help="camera cuts file (default: camera-cuts.txt next to the plan)")
+    pns.add_argument("--cuts-from", default=None,
+                     help="read cuts and name tags in this video instead (the original when the plan points at a blurred copy)")
+    pns.add_argument("--scene-threshold", type=float, default=nsmod.SCENE_THRESHOLD)
+    pns.set_defaults(fn=cmd_name_strips)
+
     prd = sub.add_parser("redact", help="blur private details on screen in a copy of the source (and point a plan at it)")
     prd.add_argument("--source", required=True)
     prd.add_argument("--redact", default="auto", metavar="auto|text|FILE",
@@ -740,6 +808,10 @@ def main(argv: list[str] | None = None) -> int:
         return a.fn(a)
     except (FileNotFoundError, RuntimeError, ValueError) as e:
         print(f"clipbot: {e}", file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as e:
+        detail = (e.stderr.decode(errors="replace") if isinstance(e.stderr, bytes) else e.stderr or "").strip()
+        print(f"clipbot: {Path(str(e.cmd[0])).name} failed ({e.returncode}): {detail[-500:]}", file=sys.stderr)
         return 1
 
 

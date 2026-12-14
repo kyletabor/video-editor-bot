@@ -18,6 +18,7 @@ from .captions import Cue, format_srt, parse_srt, retime, tidy_for_burn
 from .cards import Card, check_pictures
 from .framing import caption_style, pip_framing
 from .media import RenderError, Tools, geometry, inspect_media, warn
+from .namestrips import draw_strip, runs_in, strip_graph, strip_input_args, strip_runs
 from .overlays import format_ass, kept_frames, overlay_runs
 from .reel import (
     MAX_RECOMMENDED_SECONDS,
@@ -131,6 +132,9 @@ def load_plan(path, root):
                 raise RenderError(f"Clip {clip_id}: segment end must be greater than start")
             if segment["end"] > plan["source"].get("duration_seconds", math.inf):
                 raise RenderError(f"Clip {clip_id}: segment exceeds source.duration_seconds")
+        for strip in clip.get("name_strips", []):
+            if strip["end"] <= strip["start"]:
+                raise RenderError(f"Clip {clip_id}: name strip end must be greater than start")
     return plan
 
 
@@ -258,7 +262,9 @@ def parts(selected, times, origin, limit=None):
     return result
 
 
-def video_graph(part, origin, video_filter, base=0, captions=None, caption_style=None, labels=None):
+def video_graph(
+    part, origin, video_filter, base=0, captions=None, caption_style=None, labels=None, strips=None
+):
     """One part's video: a frame-index trim, output-timeline timestamps, then geometry.
 
     `base` re-bases the frame indices when the input was seeked (see `decode_window`). The
@@ -281,6 +287,9 @@ def video_graph(part, origin, video_filter, base=0, captions=None, caption_style
     speaker tile, see `framing.caption_style`) and `labels` the file name of the clip's overlay
     script (`overlays.format_ass`), burned last so a label sits above captions. Both are absent
     for a plan without layout or overlays, whose graph is then byte for byte the v1.3 one.
+
+    v1.5: `strips` holds (input index, `namestrips.StripRun`) per name strip this part shows,
+    laid over everything else (`namestrips.strip_graph`); absent, the graph is unchanged.
     """
     first, stop, start, _, offset = part
     graph = (
@@ -293,6 +302,8 @@ def video_graph(part, origin, video_filter, base=0, captions=None, caption_style
             graph += f":force_style='{caption_style}'"
     if labels:
         graph += f",subtitles=filename={labels}"
+    if strips:
+        return graph + "[nsbase];\n" + strip_graph("nsbase", strips)
     return graph + "[video]"
 
 
@@ -505,6 +516,16 @@ def render_clip(session, job, clip, selection, video_filter, burn_cues, framing=
             (workspace / labels).write_text(
                 format_ass(runs, dimensions, avoid, look), encoding="utf-8"
             )
+    strip_files, runs_of_strips = [], []
+    if framing is not None and clip.get("name_strips"):
+        dimensions = framing[0]
+        runs_of_strips = strip_runs(
+            clip["name_strips"], kept_frames(selected, session.times, session.origin)
+        )
+        for index, strip in enumerate(clip["name_strips"]):
+            name = f"_strip-{index:02d}.png"
+            draw_strip(strip["name"], strip["title"], dimensions)[0].save(workspace / name)
+            strip_files.append(name)
     if theme is not None and captions and theme.caption_style:
         # The theme's font and colours first; a pip clip's margins (if any) still apply.
         style = ",".join(part for part in (theme.caption_style, style) if part)
@@ -516,8 +537,16 @@ def render_clip(session, job, clip, selection, video_filter, burn_cues, framing=
             [part], session.times, session.origin, None, session.seekable
         )
         script = workspace / f"part-{index:03d}.txt"
+        part_end = offset + part[3] - part[2]
+        shown = runs_in(runs_of_strips, offset, part_end)
+        strip_inputs, strip_args = [], []
+        for k, run in enumerate(shown, start=1):
+            strip_inputs.append((k, run))
+            strip_args += strip_input_args(strip_files[run.index], run)
         script.write_text(
-            video_graph(part, session.origin, video_filter, base, captions, style, labels),
+            video_graph(
+                part, session.origin, video_filter, base, captions, style, labels, strip_inputs
+            ),
             encoding="utf-8",
         )
         part_tail = frame_tail(session.times, session.durations, stop - 1)
@@ -528,6 +557,7 @@ def render_clip(session, job, clip, selection, video_filter, burn_cues, framing=
                 *window,
                 "-i",
                 session.source,
+                *strip_args,
                 session.graph_flag,
                 script,
                 "-map",
@@ -776,7 +806,7 @@ def render_plan(
                     f"clip {clip['id']}: layout pip is only used for 16:9 output; "
                     f"rendering the full {aspect} frame"
                 )
-        if pip is not None or clip.get("overlays"):
+        if pip is not None or clip.get("overlays") or clip.get("name_strips"):
             # Only v1.4 clips get a framing; every other clip renders exactly as before.
             framings[clip["id"]] = (dimensions, pip)
         planned.append((clip, selection, graph, dimensions))

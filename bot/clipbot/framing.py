@@ -25,6 +25,10 @@ the framing file overrides them wherever it says something.
       "theme": "aoi" | "out/talk/theme.json" | {"theme": "aoi", "episode": "04"}
                                                -> the renderer's look for cards, captions and labels
                                                   (themes.py); --theme overrides it
+      "people": {"Ramsey Jamoul": "Host, Art of Intelligence", "Chad Cox": "Founder, Turnkey Code"}
+                                               -> a name strip (name + title) the first time each
+                                                  person is on camera (namestrips.py, contract v1.5);
+                                                  spelled as Meet shows them under each camera
       "layout": {"kind": "pip", "screen": [0, 240, 1440, 600], "speaker": [1440, 270, 480, 270]}
                                                -> every clip's frame (story.py, contract v1.4): the
                                                   shared screen large, the speaker tile in a corner
@@ -55,7 +59,7 @@ MAX_CLOSING_CARDS = 3  # contract: closing maxItems
 KEYS = (
     "title", "date", "what_you_will_learn", "takeaways", "outro", "opening_seconds", "closing_seconds",
     "outro_seconds", "music_gain_db", "music_fade_seconds", "transition", "style",
-    "audio_fade_seconds", "layout", "music_at", "theme",
+    "audio_fade_seconds", "layout", "music_at", "theme", "people",
 )
 
 
@@ -79,6 +83,7 @@ class Framing:
     layout: dict | None = None  # default clip.layout (story.parse_layout)
     music_at: str | None = None  # score.MUSIC_AT
     theme: str | dict | None = None  # a theme name or file, or the theme file's object (themes.py)
+    people: dict | None = None  # {name: title} for name strips (namestrips.py)
 
     def outro_card(self) -> dict | None:
         """The outro card the file asks for, or None when it says nothing about it."""
@@ -169,6 +174,10 @@ def parse_framing(data, where: str = "framing") -> Framing:
         if data["music_at"] not in ("cards", "ends"):
             raise ValueError(f'{where}.music_at: "cards" or "ends"')
         out["music_at"] = data["music_at"]
+    if "people" in data:
+        from .namestrips import check_people
+
+        out["people"] = check_people(data["people"], f"{where}.people")
     if "layout" in data:
         from .story import parse_layout  # story imports lessons, as this module does; no cycle at load time
 

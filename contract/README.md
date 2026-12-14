@@ -5,7 +5,7 @@ The only interface between `bot/` (Kyle's lane, produces a plan) and `render/`
 by the other side.
 
 - [`edit-plan.schema.json`](edit-plan.schema.json) — JSON Schema 2020-12, the
-  source of truth. Currently **v1.4**: v1 plus an optional reel, music, transitions (built in or drawn by a Python module), opening/closing cards, and (v1.4) image and QR cards, card lists before a clip, overlays and a picture-in-picture layout (see below).
+  source of truth. Currently **v1.5**: v1 plus an optional reel, music, transitions (built in or drawn by a Python module), opening/closing cards, (v1.4) image and QR cards, card lists before a clip, overlays and a picture-in-picture layout, and (v1.5) lower-third name strips (see below).
 - [`examples/one-clip-trim.json`](examples/one-clip-trim.json) — minimum viable
   plan: one clip, one segment, embedded captions, 16:9.
 - [`examples/two-clips-concat-vertical.json`](examples/two-clips-concat-vertical.json)
@@ -126,6 +126,17 @@ so v1.0-v1.3 plans stay valid.
   fixed places, so the bot can describe both regions in source pixels.
 
 Example: [`examples/reel-story-v14.json`](examples/reel-story-v14.json).
+
+### v1.5 additions: name strips (2026-12-14, from Kyle's review of the Dec 4 pilot)
+
+- **`clips[].name_strips`**: up to 20 `{start, end, name (≤40), title (≤60)}`, times in
+  **source** seconds like overlays. A TV-style lower third (name large, title small in
+  uppercase mono, navy panel with a sun-gradient edge) is shown over the clip while a
+  kept frame's source time is in `[start, end)`, faded in and out over 0.25 s. It sits in
+  the lower left above Google Meet's name tag, scaled to the output frame. The renderer
+  draws it; the bot decides who and when (one strip per person, at their first on-camera
+  shot, about 5 s, ending before the next camera cut). The renderer rejects a strip whose
+  `end <= start`.
 
 ## Renderer obligations (what `render/` must do)
 

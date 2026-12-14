@@ -286,7 +286,7 @@ def test_build_reel_plan_validates_against_v12():
     reel = plan["output"]["reel"]
     assert reel["filename"] == "reel.mp4" and reel["chapter_cards"] == "all"
     assert reel["intro"]["title"] == "Demo clip" and reel["intro"]["seconds"] == INTRO_SECONDS
-    assert reel["intro"]["lines"] == ["Recorded 2026-09-25", f"{len(moments)} moments · {_ts(round(plan_runtime(plan)))}"]
+    assert reel["intro"]["lines"] == ["Recorded Friday, September 25, 2026", f"{len(moments)} moments · {_ts(round(plan_runtime(plan)))}"]
     assert reel["opening"][0]["title"] == "What you'll learn" and 1 <= len(reel["opening"][0]["lines"]) <= 4
     assert reel["closing"] == [{"title": "Takeaways", "lines": ["Test the format first", "Write the goal down"], "seconds": 4.5}]
     assert reel["outro"]["title"] == "That's the session"

@@ -33,6 +33,7 @@ trip.
 
 from __future__ import annotations
 
+import datetime
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -759,6 +760,20 @@ def plan_runtime(plan: dict) -> float:
     return total
 
 
+def long_date(date: str) -> str:
+    """'2026-12-04' -> 'Friday, December 4, 2026', the intro's date as a viewer reads it.
+
+    Every talk video shows its recording date on the intro (Kyle, 2026-12-14: a cut that only
+    said "Talk 9" left him unsure when it was recorded). Text that is not an ISO date is
+    already how the author wants it, and is kept as written.
+    """
+    try:
+        day = datetime.date.fromisoformat(date.strip())
+    except (AttributeError, ValueError):
+        return date
+    return f"{day:%A}, {day:%B} {day.day}, {day.year}"
+
+
 def build_reel_plan(
     source,
     moments: list[Moment],
@@ -848,5 +863,5 @@ def build_reel_plan(
             reel["music"]["fade_seconds"] = fr.music_fade_seconds
     plan["output"]["reel"] = reel
     total = plan_runtime(plan)  # every card now has its final seconds; nothing below changes the length
-    reel["intro"]["lines"] = [f"Recorded {date}", f"{len(moments)} moments · {_ts(round(total))}"]
+    reel["intro"]["lines"] = [f"Recorded {long_date(date)}", f"{len(moments)} moments · {_ts(round(total))}"]
     return plan

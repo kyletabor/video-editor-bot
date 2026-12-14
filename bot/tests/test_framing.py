@@ -115,7 +115,7 @@ def test_build_reel_plan_applies_the_framing_and_computes_the_runtime_last():
                            transition="dip", music="assets/music/bed.mp3", framing=fr)
     validate(plan)
     reel = plan["output"]["reel"]
-    assert reel["intro"]["title"] == TALK2["title"] and reel["intro"]["lines"][0] == "Recorded 2026-09-25"
+    assert reel["intro"]["title"] == TALK2["title"] and reel["intro"]["lines"][0] == "Recorded Friday, September 25, 2026"
     assert reel["opening"] == [{"title": "What you'll learn", "lines": TALK2["what_you_will_learn"], "seconds": 7.0}]
     assert [c["lines"] for c in reel["closing"]] == [TALK2["takeaways"][:4], TALK2["takeaways"][4:]]
     assert [(c["title"], c["seconds"]) for c in reel["closing"]] == [("Takeaways", 7.0), ("Takeaways (continued)", 7.0)]
@@ -154,7 +154,7 @@ def test_cli_reel_with_framing_file(tmp_path, capsys):
     plan = json.loads(out.read_text(encoding="utf-8"))
     validate(plan)
     reel = plan["output"]["reel"]
-    assert reel["intro"]["title"] == TALK2["title"] and reel["intro"]["lines"][0] == "Recorded 2026-09-25"
+    assert reel["intro"]["title"] == TALK2["title"] and reel["intro"]["lines"][0] == "Recorded Friday, September 25, 2026"
     assert reel["opening"][0]["lines"] == TALK2["what_you_will_learn"] and reel["opening"][0]["seconds"] == 7
     assert [c["seconds"] for c in reel["closing"]] == [7, 7] and reel["outro"]["seconds"] == 6
     assert reel["music"]["gain_db"] == -14 and reel["transition"]["kind"] == "cut"
