@@ -103,7 +103,7 @@ def draw_strip(name, title, size):
         name_face = font("bold", max(8, round(NAME_SIZE * s * fit)))
         title_face = font("mono", max(6, round(TITLE_SIZE * s * fit)))
         tracking = TRACKING * title_face.size
-        text = title.upper()
+        text = (title or "").strip().upper()
         name_ascent, name_descent = name_face.getmetrics()
         title_ascent, title_descent = title_face.getmetrics()
         panel_w = (
@@ -113,10 +113,9 @@ def draw_strip(name, title, size):
         if panel_w <= room:
             break
         fit *= room / panel_w
-    panel_h = (
-        (PAD_TOP + GAP + PAD_BOTTOM - 18) * s
-        + name_ascent + name_descent + title_ascent + title_descent
-    )
+    panel_h = (PAD_TOP + PAD_BOTTOM - 18) * s + name_ascent + name_descent
+    if text:  # a strip with no title is the name alone, with the same padding
+        panel_h += GAP * s + title_ascent + title_descent
     panel_w, panel_h = int(min(panel_w, room)), int(panel_h)
     top = int(height - BOTTOM_MARGIN * s - panel_h)
     image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -132,10 +131,11 @@ def draw_strip(name, title, size):
     x = left + (EDGE + PAD_X) * s
     baseline = top + PAD_TOP * s + name_ascent - 6 * s
     draw.text((x, baseline), name, font=name_face, fill=tuple(INK), anchor="ls")
-    _draw_tracked(
-        draw, x + 2 * s, baseline + name_descent + GAP * s + title_ascent,
-        text, title_face, tuple(MUTED), tracking,
-    )
+    if text:
+        _draw_tracked(
+            draw, x + 2 * s, baseline + name_descent + GAP * s + title_ascent,
+            text, title_face, tuple(MUTED), tracking,
+        )
     return image, (left, top, panel_w, panel_h)
 
 

@@ -548,8 +548,7 @@
             "required": [
               "start",
               "end",
-              "name",
-              "title"
+              "name"
             ],
             "properties": {
               "start": {
@@ -570,7 +569,8 @@
               "title": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 60
+                "maxLength": 60,
+                "description": "v1.5. Optional: leave it out when no title is known, and the strip shows the name alone."
               }
             }
           },

@@ -129,7 +129,8 @@ Example: [`examples/reel-story-v14.json`](examples/reel-story-v14.json).
 
 ### v1.5 additions: name strips (2026-12-14, from Kyle's review of the Dec 4 pilot)
 
-- **`clips[].name_strips`**: up to 20 `{start, end, name (≤40), title (≤60)}`, times in
+- **`clips[].name_strips`**: up to 20 `{start, end, name (≤40), title (≤60, optional: left out when no title is known,
+  and the strip shows the name alone)}`, times in
   **source** seconds like overlays. A TV-style lower third (name large, title small in
   uppercase mono, navy panel with a sun-gradient edge) is shown over the clip while a
   kept frame's source time is in `[start, end)`, faded in and out over 0.25 s. It sits in

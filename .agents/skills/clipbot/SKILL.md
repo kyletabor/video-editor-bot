@@ -169,7 +169,10 @@ Every talk video, reel or full session, gets both of these unless the user says 
   "never on camera long enough" is not in any kept shot, which is fine for a reel. Each person
   is named once per plan (its first appearance in viewing order); for separate social clips,
   make one plan per clip so each clip names its people. A read is refused when the tag says
-  someone is presenting, or spells a near-namesake ("Chad Cole" is not Chad Cox).
+  someone is presenting, or spells a near-namesake ("Chad Cole" is not Chad Cox). A person whose
+  title isn't stated anywhere gets `""` and a strip with the name alone; never guess a title.
+  The names are read from Meet's tag in the lower left, which only speaker-view recordings
+  have: in a screen-share layout (camera in a side tile) set `name_strips` in the plan by hand.
 
 The look and timing come from the approved Dec 4 pilot; change them only with Kyle's sign-off on a
 new pilot. Needs `tesseract` (`brew install tesseract`).

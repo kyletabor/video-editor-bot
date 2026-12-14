@@ -131,7 +131,7 @@ def test_a_strip_never_runs_past_its_kept_segment():
 def test_framing_people_are_checked():
     assert parse_framing({"people": {" Chad  Cox ": "Founder,  Turnkey Code"}}).people == {
         "Chad Cox": "Founder, Turnkey Code"}
-    for bad in ({}, [], {"Chad Cox": ""}, {"x" * 41: "Title"}, {"Chad Cox": "t" * 61}):
+    for bad in ({}, [], {"Chad Cox": 7}, {"x" * 41: "Title"}, {"Chad Cox": "t" * 61}):
         with pytest.raises(ValueError):
             parse_framing({"people": bad})
 
@@ -174,3 +174,13 @@ def test_cuts_and_name_tag_are_read_from_a_real_video(tmp_path):
     assert len(cuts) == 1 and abs(cuts[0] - 3.0) < 0.1
     shots = ns.shots_on_camera(cuts, 6.0, [(0, 6)], PEOPLE, lambda t: ns.read_name_tag(video, t))
     assert [s.person for s in shots] == ["Chad Cox", "Benjamin Beer"]
+
+
+def test_a_person_with_no_known_title_gets_a_name_only_strip():
+    people = ns.check_people({"Jim West": "", "Chad Cox": "Founder, Turnkey Code"})
+    assert people["Jim West"] == ""
+    plan = plan_with([(0, 40)])
+    ns.place_strips(plan, [ns.Shot(0, 40, "Jim West")], people)
+    assert plan["clips"][0]["name_strips"][0] == {"start": 0.5, "end": 5.5, "name": "Jim West"}
+    with pytest.raises(ValueError):
+        ns.check_people({"Jim West": None})
