@@ -31,11 +31,36 @@ def test_match_name_reads_ocr_noise_but_not_strangers():
     assert ns.match_name("--Ramseyjamoul .", PEOPLE) == "Ramsey Jamoul"
     assert ns.match_name("Chad Cox eel te", PEOPLE) == "Chad Cox"
     assert ns.match_name("“Benjamin Beer in Beer", PEOPLE) == "Benjamin Beer"
-    assert ns.match_name("\" Benjamin Bea Bee o | | . |", PEOPLE) == "Benjamin Beer"
+    # Too garbled to be sure ("Bea" could be another word): refused; the shot is read again.
+    assert ns.match_name("\" Benjamin Bea Bee o | | . |", PEOPLE) is None
     assert ns.match_name("Andrew Rademacher cr. P ell er", PEOPLE) == "Andrew Rademacher"
     assert ns.match_name("Kyle Tabor |", PEOPLE) is None  # on camera, but not on the list
     assert ns.match_name("", PEOPLE) is None
     assert ns.match_name("ao — #8 +9", PEOPLE) is None
+
+
+def test_match_name_refuses_near_namesakes_and_screen_shares():
+    # A wrong face is worse than no strip (independent review of PR 54).
+    assert ns.match_name("Chad Cole", PEOPLE) is None
+    assert ns.match_name("Chad Cook", PEOPLE) is None
+    assert ns.match_name("Benjamin Berg", PEOPLE) is None
+    assert ns.match_name("Ramsey Jamoul (Presentation)", PEOPLE) is None
+    assert ns.match_name("Ramsey Jamoul is presenting", PEOPLE) is None
+    assert ns.match_name("Chad Cox |", PEOPLE) == "Chad Cox"
+    # A whole name with background letters stuck on is still that name...
+    assert ns.match_name("Andrew Rademacherpae oF %", PEOPLE) == "Andrew Rademacher"
+    # ...but a partial one is refused (a real Dec 4 read; the next read of that shot was clean).
+    assert ns.match_name("Andrew Rademachepae oF %, ' > a", PEOPLE) is None
+
+
+def test_a_strip_whose_start_shows_someone_else_is_dropped():
+    plan = plan_with([(0, 40)])
+    shots = [ns.Shot(0, 40, "Chad Cox")]
+    # The scene score missed a cut at 3 s: the strip's start shows Benjamin, not Chad.
+    ns.place_strips(plan, shots, PEOPLE, confirm=lambda t: "Benjamin Beer" if t < 3 else "Chad Cox")
+    assert "name_strips" not in plan["clips"][0]
+    ns.place_strips(plan, shots, PEOPLE, confirm=lambda t: None)  # unreadable is not a no
+    assert plan["clips"][0]["name_strips"][0]["name"] == "Chad Cox"
 
 
 def test_shots_are_read_only_where_the_plan_keeps_video():
@@ -107,10 +132,14 @@ def test_framing_people_are_checked():
             parse_framing({"people": bad})
 
 
-def test_cuts_file_round_trips(tmp_path):
+def test_cuts_file_round_trips_and_is_refused_for_another_video(tmp_path):
     path = tmp_path / "camera-cuts.txt"
-    ns.save_cuts(path, [203.958, 153.125])
+    key = ns.cuts_key(tmp_path / "talk.mp4", 0.3)
+    ns.save_cuts(path, [203.958, 153.125], key)
     assert ns.load_cuts(path) == [153.125, 203.958]
+    assert ns.load_cuts(path, key) == [153.125, 203.958]
+    assert ns.load_cuts(path, ns.cuts_key(tmp_path / "other.mp4", 0.3)) is None
+    assert ns.load_cuts(path, ns.cuts_key(tmp_path / "talk.mp4", 0.4)) is None
 
 
 def test_intro_date_is_spelled_out():

@@ -120,3 +120,32 @@ def test_a_strip_that_ends_before_it_starts_is_refused(tmp_path):
     bad = dict(STRIP, start=18, end=17)
     result = cli(strip_plan(tmp_path, [bad]))
     assert result.returncode != 0 and "name strip end must be greater than start" in result.stderr
+
+
+@pytestmark_ffmpeg
+def test_a_strip_that_crosses_a_segment_cut_shows_on_both_sides(tmp_path):
+    # From the independent review of PR 54: source 18.5-30.8 spans the cut between 16-19 and 30-33.
+    strip = {"start": 18.5, "end": 30.8, "name": "Ada Lovelace", "title": "CTO"}
+    named = Path(rows(cli(strip_plan(tmp_path, [strip])))["named"][1])
+    plain = Path(rows(cli(strip_plan(tmp_path, [], name="plain")))["named"][1])
+    _, (left, top, _, height) = draw_strip(strip["name"], strip["title"], (1280, 720))
+    box = (left, top, left + 120, top + height)
+    out = {o: difference(frame_at(named, o).crop(box), frame_at(plain, o).crop(box)) for o in (2.2, 2.7, 3.05, 3.4, 3.95)}
+    assert out[2.7] > 20 and out[3.05] > 20 and out[3.4] > 20
+    assert out[2.2] < 3 and out[3.95] < 3
+
+
+@pytestmark_ffmpeg
+def test_a_strip_that_crosses_a_segment_cut_shows_on_both_sides(tmp_path):
+    # From the independent review of PR 54: source 18.5-30.8 spans the cut between 16-19 and 30-33.
+    strip = {"start": 18.5, "end": 30.8, "name": "Ada Lovelace", "title": "CTO"}
+    named = Path(rows(cli(strip_plan(tmp_path, [strip])))["named"][1])
+    plain = Path(rows(cli(strip_plan(tmp_path, [], name="plain")))["named"][1])
+    _, (left, top, _, height) = draw_strip(strip["name"], strip["title"], (1280, 720))
+    box = (left, top, left + 120, top + height)
+    out = {
+        o: difference(frame_at(named, o).crop(box), frame_at(plain, o).crop(box))
+        for o in (2.2, 2.7, 3.05, 3.4, 3.95)
+    }
+    assert out[2.7] > 20 and out[3.05] > 20 and out[3.4] > 20
+    assert out[2.2] < 3 and out[3.95] < 3

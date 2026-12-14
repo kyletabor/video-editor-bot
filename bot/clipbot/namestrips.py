@@ -66,18 +66,31 @@ def detect_cuts(source: str | Path, threshold: float = SCENE_THRESHOLD) -> list[
     return sorted({round(float(m), 3) for m in _PTS.findall(result.stderr)})
 
 
-def load_cuts(path: str | Path) -> list[float]:
-    """One cut per line, in source seconds; blank lines and # comments are ignored."""
+def cuts_key(source: str | Path, threshold: float) -> str:
+    """What a saved cuts file was found from: the video's full path and the scene threshold."""
+    return f"source={Path(source).resolve()} threshold={threshold:g}"
+
+
+def load_cuts(path: str | Path, key: str | None = None) -> list[float] | None:
+    """One cut per line, in source seconds; blank lines and # comments are ignored.
+
+    With `key`, a file saved for another video or threshold (`save_cuts`) returns None, so
+    the caller detects again instead of using the wrong cuts."""
+    text = Path(path).read_text(encoding="utf-8")
+    if key is not None and f"# {key}" not in text.splitlines():
+        return None
     cuts = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         line = line.split("#", 1)[0].strip()
         if line:
             cuts.append(float(line))
     return sorted(cuts)
 
 
-def save_cuts(path: str | Path, cuts: list[float]) -> None:
+def save_cuts(path: str | Path, cuts: list[float], key: str | None = None) -> None:
     text = "# camera cuts, source seconds (clipbot name-strips; delete to detect again)\n"
+    if key is not None:
+        text += f"# {key}\n"
     Path(path).write_text(text + "".join(f"{c:.3f}\n" for c in cuts), encoding="utf-8")
 
 
@@ -86,20 +99,38 @@ def _letters(text: str) -> str:
 
 
 def match_name(text: str, people) -> str | None:
-    """The name in `people` that the OCR'd tag `text` spells best, or None below MATCH.
+    """The name in `people` that the OCR'd tag `text` spells, or None.
 
     OCR drops spaces and adds stray marks ("--Ramseyjamoul ."), so both are compared as bare
-    letters, counting the name's letters found in order in the tag."""
-    tag = _letters(text)
+    letters: at least MATCH of the name's letters must be found in order in the tag. A wrong
+    face is worse than no strip, so a partial match that starts or ends inside a longer word
+    is refused ("Chad Cole" is not Chad Cox, "Benjamin Berg" is not Benjamin Beer), while a
+    whole name with background letters stuck to it ("Andrew Rademacherpae") is kept; and when
+    the tag says the person is presenting (the picture is their screen, not their face). A
+    refused read costs nothing: the shot is read again, and a later shot can still name them.
+    """
+    lowered = text.casefold()
+    if "present" in _letters(lowered):
+        return None
+    where = [i for i, c in enumerate(lowered) if "a" <= c <= "z"]  # tag letter -> text index
+    tag = "".join(lowered[i] for i in where)
     best, score = None, 0.0
     for name in people:
         want = _letters(name)
         if not want or not tag:
             continue
-        found = sum(b.size for b in SequenceMatcher(None, want, tag, autojunk=False).get_matching_blocks())
+        blocks = [b for b in SequenceMatcher(None, want, tag, autojunk=False).get_matching_blocks() if b.size]
+        found = sum(b.size for b in blocks)
+        if not blocks or found / len(want) < MATCH:
+            continue
+        first, last = where[blocks[0].b], where[blocks[-1].b + blocks[-1].size - 1]
+        inside = (first > 0 and lowered[first - 1].isalpha()) or (
+            last + 1 < len(lowered) and lowered[last + 1].isalpha())
+        if inside and found < len(want):
+            continue
         if found / len(want) > score:
             best, score = name, found / len(want)
-    return best if score >= MATCH else None
+    return best
 
 
 def read_name_tag(source: str | Path, t: float) -> str:
@@ -139,12 +170,18 @@ def shots_on_camera(cuts: list[float], duration: float, spans, people, read) -> 
     return shots
 
 
-def place_strips(plan: dict, shots: list[Shot], people: dict[str, str]) -> list[dict]:
+def place_strips(plan: dict, shots: list[Shot], people: dict[str, str], confirm=None) -> list[dict]:
     """Put one strip per person into `plan` (in place) at their first on-camera shot.
 
     Viewing order is the plan's: clips in order, segments in order. Returns a report row per
     person who got a strip: {name, title, clip, start, end} in source seconds. Any strips the
     plan already had are replaced, so running this twice gives the same plan.
+
+    `confirm(t)`, when given, names who is on camera at source second t (None when the tag
+    can't be read); a strip is dropped when it clearly names someone else at the strip's own
+    start. The tag is read elsewhere in the shot, so this catches a camera cut the scene score
+    missed between the two. An unreadable tag is not a disagreement: single reads often come
+    back blank right after a cut.
     """
     done: set[str] = set()
     report = []
@@ -162,6 +199,8 @@ def place_strips(plan: dict, shots: list[Shot], people: dict[str, str]) -> list[
                 start = max(shot.start, seg_start) + LEAD
                 end = min(start + STRIP_SECONDS, shot.end - CUT_MARGIN, seg_end)
                 if end - start < MIN_SECONDS:
+                    continue
+                if confirm is not None and confirm(start) not in (None, name):
                     continue
                 strip = {"start": round(start, 3), "end": round(end, 3), "name": name,
                          "title": people[name]}

@@ -200,25 +200,35 @@ def _cut_summary(rep: cuts.CutReport) -> str:
     return f"-{rep.removed_seconds:.1f} s ({', '.join(parts)}) -> {_plural(len(rep.segments), 'segment')}{kept}"
 
 
+def require_tesseract() -> None:
+    if not shutil.which("tesseract"):
+        raise RuntimeError("name strips: tesseract (OCR) not found on PATH; brew install tesseract")
+
+
 def apply_name_strips(plan: dict, plan_path: Path, source: str, people: dict[str, str],
                       cuts_file: str | None = None, threshold: float = nsmod.SCENE_THRESHOLD) -> list[dict]:
     """Name strips (namestrips.py) into `plan`, in place, from what the video shows. Camera
     cuts come from `cuts_file`, else `camera-cuts.txt` next to the plan, else are detected
     and saved there."""
-    if not shutil.which("tesseract"):
-        raise RuntimeError("name strips: tesseract (OCR) not found on PATH; brew install tesseract")
-    cache = Path(cuts_file) if cuts_file else plan_path.parent / "camera-cuts.txt"
-    if cache.is_file():
-        found = nsmod.load_cuts(cache)
+    require_tesseract()
+    found = None
+    if cuts_file:  # given by hand: used as written
+        found = nsmod.load_cuts(cuts_file)
     else:
-        print(f"name strips: finding camera cuts in {source} (one pass over the video)", file=sys.stderr)
-        found = nsmod.detect_cuts(source, threshold)
-        nsmod.save_cuts(cache, found)
+        cache, key = plan_path.parent / "camera-cuts.txt", nsmod.cuts_key(source, threshold)
+        if cache.is_file():
+            found = nsmod.load_cuts(cache, key)  # None when saved for another video or threshold
+        if found is None:
+            print(f"name strips: finding camera cuts in {source} (one pass over the video)", file=sys.stderr)
+            found = nsmod.detect_cuts(source, threshold)
+            nsmod.save_cuts(cache, found, key)
     spans = [(float(s["start"]), float(s["end"])) for c in plan["clips"] for s in c["segments"]]
     duration = float(plan["source"].get("duration_seconds") or max(b for _, b in spans))
-    shots = nsmod.shots_on_camera(found, duration, spans, people,
-                                  read=lambda t: nsmod.read_name_tag(source, t))
-    report = nsmod.place_strips(plan, shots, people)
+    def read(t: float) -> str:
+        return nsmod.read_name_tag(source, t)
+
+    shots = nsmod.shots_on_camera(found, duration, spans, people, read=read)
+    report = nsmod.place_strips(plan, shots, people, confirm=lambda t: nsmod.match_name(read(t), people))
     for row in report:
         print(f"name strip\t{row['name']}\t{_hms(row['start'])}-{_hms(row['end'])}\t{row['clip']}", file=sys.stderr)
     missing = sorted(set(people) - {row["name"] for row in report})
@@ -262,6 +272,8 @@ def cmd_reel(a: argparse.Namespace) -> int:
     else:
         theme_spec, where = (framing.theme if framing else None), f"{a.framing}.theme"
     theme = themesmod.resolve(theme_spec, where) if theme_spec else None
+    if framing and framing.people:
+        require_tesseract()  # before the transcript and the moments, not after them
     info = probemod.probe(a.source)
     out_path = Path(a.out)
     out_dir = out_path.parent
@@ -796,6 +808,10 @@ def main(argv: list[str] | None = None) -> int:
         return a.fn(a)
     except (FileNotFoundError, RuntimeError, ValueError) as e:
         print(f"clipbot: {e}", file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as e:
+        detail = (e.stderr.decode(errors="replace") if isinstance(e.stderr, bytes) else e.stderr or "").strip()
+        print(f"clipbot: {Path(str(e.cmd[0])).name} failed ({e.returncode}): {detail[-500:]}", file=sys.stderr)
         return 1
 
 
