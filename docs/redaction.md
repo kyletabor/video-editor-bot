@@ -22,6 +22,20 @@ from it. Keep everything else readable.
 When unsure, ask whether the word identifies a person, a customer or an amount.
 If it does not, keep it.
 
+### Member talk videos: who spoke stays visible (Kyle, 2026-12-14)
+
+For Pipeline AI member talk recordings, "the names of who was asking a question
+in a meeting and who was presenting in a meeting is not a problem." So in those
+videos:
+
+- Keep the faces and Meet name tiles of presenters and of people who ask questions.
+  Don't add them to a terms file and don't blur them.
+- Still blur the private things people show or say on a shared screen: other people
+  named on that screen (contacts, staff, family), clients, money, personal details,
+  records. The table above still applies to everything on the screen share.
+- This covers member videos only. Decks, Slack posts and public material keep the
+  stricter no-member-names rule in the Pipeline AI talks CONFIDENTIALITY file.
+
 ## How the bot applies it
 
 - `--redact` with no value is `--redact auto`: OCR reads the frames the reel shows and
