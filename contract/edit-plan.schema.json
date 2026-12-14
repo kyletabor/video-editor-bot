@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/kyletabor/video-editor-bot/contract/edit-plan.schema.json",
   "title": "Edit plan",
-  "description": "The interface between bot/ (produces) and render/ (consumes). A plan is one source file, one output spec, and an ordered list of clips. Each clip is a keep-list of time segments from the source, concatenated in order. v1.1 adds an optional reel; v1.2 adds music, transitions, opening and closing cards; v1.3 adds transitions drawn by a Python module; v1.4 adds image and QR-code cards, several cards before a clip, text overlays on a clip and a picture-in-picture layout for shared screens: the renderer also concatenates every clip, with optional slide cards, into one summary video. Nothing else is implied: no effects, no transitions, no re-encoding choices beyond what output.* states.",
+  "description": "The interface between bot/ (produces) and render/ (consumes). A plan is one source file, one output spec, and an ordered list of clips. Each clip is a keep-list of time segments from the source, concatenated in order. v1.1 adds an optional reel; v1.2 adds music, transitions, opening and closing cards; v1.3 adds transitions drawn by a Python module; v1.4 adds image and QR-code cards, several cards before a clip, text overlays on a clip and a picture-in-picture layout for shared screens; v1.5 adds lower-third name strips: the renderer also concatenates every clip, with optional slide cards, into one summary video. Nothing else is implied: no effects, no transitions, no re-encoding choices beyond what output.* states.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -538,6 +538,43 @@
             }
           },
           "description": "v1.4. Short text shown over the clip while the source time is in [start, end) and that time is kept by a segment: a label that says what the screen shows. Times are source seconds, like segments, so trimming never moves a label onto the wrong picture. Burned like captions; `top` keeps it clear of them."
+        },
+        "name_strips": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start",
+              "end",
+              "name",
+              "title"
+            ],
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Source seconds."
+              },
+              "end": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Source seconds, after start."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              }
+            }
+          },
+          "description": "v1.5. Lower-third name strips (a TV-style name and title), shown over the clip while the source time is in [start, end) and that time is kept by a segment. Times are source seconds, like overlays. The bot places one per person at that person's first on-camera shot, about 5 s long and never past the next camera cut (bot/clipbot/namestrips.py). Drawn lower left with a quick fade, in the approved Art of Intelligence look (Kyle, 2026-12-14)."
         }
       }
     }

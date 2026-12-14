@@ -37,6 +37,7 @@ thing that crosses between the two, so every edit you make happens in the plan
 | Only the summary and transcript | `uv run --project bot clipbot summarize --source <file> --title "<title>" --out out/<name>/summary.md` |
 | Render an existing or hand-edited plan | `uv run --project render cliprender out/<name>/plan.json --root .` (`--overwrite` to replace earlier outputs; add `--theme out/<name>/plan.theme.json` when that file is there) |
 | Music, transitions, "make it sound like ..." | add `--style <name>` to `clipbot reel` (`clipbot styles` lists them); a new sound or transition is the `clipbot-style` skill |
+| Name strips (name + title the first time each person is on camera) on a reel or full session | put `"people": {"Ramsey Jamoul": "Host, Art of Intelligence", ...}` in the framing file: `clipbot reel --framing` adds them; for any other plan run `uv run --project bot clipbot name-strips out/<name>/plan.json --framing <framing.json>`, then render |
 | Day One AI's "Art of Intelligence" look (its title card, chapter counter, navy captions) | add `--style aoi --theme <theme.json>` to `clipbot reel`, with a theme file `{"theme": "aoi", "episode": "04", "date": "Friday, October 9"}` (or `--theme aoi` without the episode chip and date) |
 
 - `--minutes N` targets N minutes ±20 % including cards (a 4 s intro and a 3 s
@@ -152,6 +153,23 @@ private **words**, never the whole screen ([docs/redaction.md](../../../docs/red
   that is private edge to edge, and say so in the report.
 - Then run `clipbot check-redaction` and look at every distinct screen
   zoomed in: each sensitive word is gone, and the screen is still readable.
+
+## The talk video standard (Kyle approved 2026-12-14)
+
+Every talk video, reel or full session, gets both of these unless the user says otherwise:
+
+- **A dated Art of Intelligence intro**: `--style aoi` and an aoi theme with the episode number,
+  and a framing `"date"` as `YYYY-MM-DD`. The intro then reads "Recorded Friday, December 4, 2026";
+  a video that only says "Talk 9" leaves the viewer guessing when it was recorded.
+- **Name strips**: a framing `"people"` list with each panelist's and the host's name exactly as
+  Meet shows it under their camera, and their title. clipbot reads Meet's name tag off the video
+  (tesseract) to see who is on camera, and gives each person one strip, about 5 s, at their first
+  on-camera shot in the video, taken down early at a camera cut. Never list an audience member
+  (Pipeline confidentiality). Check the `name strip` lines clipbot prints: a person listed under
+  "never on camera long enough" is not in any kept shot, which is fine for a reel.
+
+The look and timing come from the approved Dec 4 pilot; change them only with Kyle's sign-off on a
+new pilot. Needs `tesseract` (`brew install tesseract`).
 
 ## Render and verify
 

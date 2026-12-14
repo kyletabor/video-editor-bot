@@ -152,6 +152,14 @@ let two agents from different vendors build the two halves in parallel without
 talking to each other, and it is why you can hand-edit `plan.json` — nudge a cut,
 rewrite a card — and re-render.
 
+### Talk videos: dated intro and name strips
+
+Every talk video opens on the Art of Intelligence intro with its recording date spelled out
+and names each panelist and the host the first time they are on camera, TV-style (Kyle approved
+the look on 2026-12-14). Add a `"people"` list to the framing file and `clipbot reel --framing`
+does it; `clipbot name-strips <plan.json> --framing <file>` adds the strips to any other plan,
+such as a full session. See the clipbot skill's "talk video standard". Needs `tesseract`.
+
 ## Verify your setup
 
 ```bash
