@@ -38,7 +38,7 @@ Each talk gets one `Talk N - Mask plan.json`, in Ramsey's format. Times are stri
 - `views`: a screen-share interval. `bounds` is the screen-share area of the call layout; `keep` is the
   content box inside it. Inside `bounds`, everything outside `keep` is filled black. No `keep` means the
   whole `bounds` stays visible.
-- `masks`: extra boxes filled for an interval (a name, an inbox row, an audience member's tile).
+- `masks`: extra boxes filled for an interval (a client's name, an inbox row, an e-mail address).
 - `groupedMasks` (Talk 6): `{regions, intervals}`, one set of boxes reused over many intervals given in
   float seconds.
 - `repairRanges`: intervals Ramsey re-checked or re-rendered by hand.

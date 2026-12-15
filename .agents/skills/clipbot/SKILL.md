@@ -47,9 +47,8 @@ thing that crosses between the two, so every edit you make happens in the plan
   recording's length (an hour of video takes roughly 10 minutes). Tell the user
   before starting. It saves an `.srt` next to the outputs and reuses it next time.
   A sidecar transcript the user already has goes in with `--srt <file>`.
-- A Pipeline AI Talks video always gets the Pipeline music: `--style pipeline` (the series
-  theme), or `--style aoi` when the user asks for the Art of Intelligence look (the same music
-  with the brand's horizon wipe). For anything else, offer the styles once and keep the answer
+- A Pipeline AI Talks video always gets `--style aoi` with the `aoi` theme (below): the series
+  music with the Art of Intelligence horizon wipe. For anything else, offer the styles once and keep the answer
   in the framing file (`"style": "<name>"`). Music plays under the cards only; after
   hand-editing card seconds in a plan that uses a cue style, run
   `clipbot score out/<name>/plan.json --style <name>` before rendering.
@@ -144,7 +143,7 @@ private **words**, never the whole screen ([docs/redaction.md](../../../docs/red
 - Use `--redact` (auto) plus a `--redact-terms` file of the people, clients,
   companies, projects and places on screen, OCR misreadings included. Start
   from the last talk's terms file.
-- Hide: real people other than the presenters, customer and client names,
+- Hide: real people named on screen (not the talk's own presenters and attendees), customer and client names,
   money, personal details (a child, a personal inbox, health, home, town),
   e-mail addresses, phones, keys, and links or IDs that point at one record.
 - Keep: the presenters' bots, their names and avatars, generic task and chat
