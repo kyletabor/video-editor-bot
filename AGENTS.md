@@ -21,6 +21,8 @@ command on its own.
 
 ## Talk video standard (Kyle approved 2026-12-14)
 
+The checklist for making and checking every talk video is [docs/aoi-standard.md](docs/aoi-standard.md).
+
 Every talk video the bot makes, reel or full session, opens on the Art of Intelligence intro with the
 recording date spelled out ("Recorded Friday, December 4, 2026") and shows a lower-third name strip
 (name + title) the first time each listed person is on camera: about 5 s, lower left above Meet's name

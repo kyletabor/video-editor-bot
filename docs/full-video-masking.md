@@ -38,7 +38,7 @@ Each talk gets one `Talk N - Mask plan.json`, in Ramsey's format. Times are stri
 - `views`: a screen-share interval. `bounds` is the screen-share area of the call layout; `keep` is the
   content box inside it. Inside `bounds`, everything outside `keep` is filled black. No `keep` means the
   whole `bounds` stays visible.
-- `masks`: extra boxes filled for an interval (a name, an inbox row, an audience member's tile).
+- `masks`: extra boxes filled for an interval (a client's name, an inbox row, an e-mail address).
 - `groupedMasks` (Talk 6): `{regions, intervals}`, one set of boxes reused over many intervals given in
   float seconds.
 - `repairRanges`: intervals Ramsey re-checked or re-rendered by hand.
@@ -52,8 +52,8 @@ of those stretches hasn't been confirmed. Check those stretches by eye.
 
 - Mask the full video first, then trim it to the talk (from the speaker intro to the end of on-topic Q&A),
   then cut clips from the trimmed file. Never cut a clip from the unmasked source.
-- Audience members are not presenters: mask their name label and tile while they're on screen
-  (the Dec 4 Security Review Panel masks one audience member's label and avatar for about 90 s).
+- Attendee names, faces and tiles stay visible in member talk videos (Kyle, 2026-12-14;
+  [aoi-standard.md](aoi-standard.md) P4). Their email addresses and other contact details are still masked.
 - After rendering, look at every `playbackCheck` frame and every mask edge at full size, as redaction.md says.
 - Captions and audio are not masked by this method. Review them separately before a public release.
 - Review copies go to the site's `review/ai-talk-N/` folder as `full-masked-vN.mp4` and `clip-K-vN.mp4`.

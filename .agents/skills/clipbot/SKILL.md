@@ -47,14 +47,14 @@ thing that crosses between the two, so every edit you make happens in the plan
   recording's length (an hour of video takes roughly 10 minutes). Tell the user
   before starting. It saves an `.srt` next to the outputs and reuses it next time.
   A sidecar transcript the user already has goes in with `--srt <file>`.
-- A Pipeline AI Talks video always gets the Pipeline music: `--style pipeline` (the series
-  theme), or `--style aoi` when the user asks for the Art of Intelligence look (the same music
-  with the brand's horizon wipe). For anything else, offer the styles once and keep the answer
+- A Pipeline AI Talks video always gets `--style aoi` with the `aoi` theme (below): the series
+  music with the Art of Intelligence horizon wipe. For anything else, offer the styles once and keep the answer
   in the framing file (`"style": "<name>"`). Music plays under the cards only; after
   hand-editing card seconds in a plan that uses a cue style, run
   `clipbot score out/<name>/plan.json --style <name>` before rendering.
 - A theme (`--theme`) is the renderer's look for the cards, captions and labels; the plan
-  does not change. Use one only when the user asks for that look: today that is `aoi`, Day
+  does not change. Pipeline AI talk videos always use `aoi` (`docs/aoi-standard.md`, L1); for
+  anything else, use a theme only when the user asks. `aoi` is Day
   One AI's Art of Intelligence on-air package, together with `--style aoi` (the look's join,
   on the Pipeline music). Put the episode number (up to 4 characters) and the on-air date (up
   to 40) in a theme file, or as `"theme": {...}` in the framing file. clipbot writes it next
@@ -143,7 +143,7 @@ private **words**, never the whole screen ([docs/redaction.md](../../../docs/red
 - Use `--redact` (auto) plus a `--redact-terms` file of the people, clients,
   companies, projects and places on screen, OCR misreadings included. Start
   from the last talk's terms file.
-- Hide: real people other than the presenters, customer and client names,
+- Hide: real people named on screen (not the talk's own presenters and attendees), customer and client names,
   money, personal details (a child, a personal inbox, health, home, town),
   e-mail addresses, phones, keys, and links or IDs that point at one record.
 - Keep: the presenters' bots, their names and avatars, generic task and chat
@@ -151,10 +151,14 @@ private **words**, never the whole screen ([docs/redaction.md](../../../docs/red
 - Hand-drawn boxes are word- or line-sized. The run refuses boxes covering
   more than 40% of the frame; pass `--allow-large-blur` only for a screen
   that is private edge to edge, and say so in the report.
+- For a talk video, also check rules P1 to P5 in [docs/aoi-standard.md](../../../docs/aoi-standard.md).
 - Then run `clipbot check-redaction` and look at every distinct screen
   zoomed in: each sensitive word is gone, and the screen is still readable.
 
 ## The talk video standard (Kyle approved 2026-12-14)
+
+**Checklist for every talk video: [docs/aoi-standard.md](../../../docs/aoi-standard.md).** Read it before
+picking moments, and go through it rule by rule before calling a cut done. It wins where this skill differs.
 
 Every talk video, reel or full session, gets both of these unless the user says otherwise:
 
@@ -185,6 +189,8 @@ new pilot. Needs `tesseract` (`brew install tesseract`).
   run; 130 is Ctrl-C. Existing outputs need `--overwrite`.
 - Confirm with `ffprobe` that the reel and clips exist and their durations match
   the rows; the reel is the clips plus cards, in order.
+- A talk video also gets a verdict (pass, fix or ask) against
+  [docs/aoi-standard.md](../../../docs/aoi-standard.md), with the rule and timestamps for each fix.
 - Never claim a render without the output file. Never "fix" a cut with ffmpeg
   directly: change the plan or the moments file and re-render.
 

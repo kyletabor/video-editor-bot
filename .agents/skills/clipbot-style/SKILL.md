@@ -10,11 +10,10 @@ procedure.
 
 ## The rule that is not negotiable
 
-**Pipeline AI Talks videos always use the Pipeline music: `--style pipeline`** (or
-`"style": "pipeline"` in the framing file). It is the series theme. The one other style allowed
-for a Pipeline video is `aoi`, the same music with the Art of Intelligence horizon wipe, and only
-when the user asks for that look (below). Do not pick a different style for a Pipeline video, do
-not regenerate the theme, and do not "improve" its blocks unless Kyle asks for exactly that.
+**Pipeline AI Talks videos always use the Art of Intelligence look: `--style aoi --theme <file>`**
+(or `"style": "aoi"` plus `"theme"` in the framing file; `docs/aoi-standard.md`, L1). `aoi` plays the
+Pipeline music, the series theme, with the horizon wipe. Do not pick a different style for a Pipeline
+video, do not regenerate the music, and do not "improve" its blocks unless Kyle asks for exactly that.
 
 ## The Art of Intelligence look
 
@@ -31,8 +30,9 @@ uv run --project bot clipbot reel --source <file> --style aoi --theme out/<name>
   and labels on navy panels. The theme file holds the per-episode values:
   `{"theme": "aoi", "episode": "04", "date": "Friday, October 9"}`. Plain `--theme aoi` leaves
   out the episode chip and the date. Framing `"theme"` takes a name, a path or that object.
-- Use it only when asked for that look; the default for a Pipeline video stays `--style pipeline`
-  with no theme. Never pair the theme with another style's music for a Pipeline video.
+- Use it for every Pipeline AI talk video (`docs/aoi-standard.md`, L1), and for anything else only
+  when asked. clipbot has no default style or theme (without them you get a plain dip and no music), so pass
+  both. Never pair the theme with another style's music for a Pipeline video.
 - The wipe overlaps each join, so a card's music sounds over the first and last 0.6 s of speech.
   The renderer keeps the clips' level (its headroom rule bounds each join by what it holds).
 - clipbot writes the theme beside the plan as `plan.theme.json`. A hand re-render must pass it:
