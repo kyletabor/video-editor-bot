@@ -52,8 +52,8 @@ of those stretches hasn't been confirmed. Check those stretches by eye.
 
 - Mask the full video first, then trim it to the talk (from the speaker intro to the end of on-topic Q&A),
   then cut clips from the trimmed file. Never cut a clip from the unmasked source.
-- Audience members are not presenters: mask their name label and tile while they're on screen
-  (the Dec 4 Security Review Panel masks one audience member's label and avatar for about 90 s).
+- Attendee names, faces and tiles stay visible in member talk videos (Kyle, 2026-12-14;
+  [aoi-standard.md](aoi-standard.md) P4). Their email addresses and other contact details are still masked.
 - After rendering, look at every `playbackCheck` frame and every mask edge at full size, as redaction.md says.
 - Captions and audio are not masked by this method. Review them separately before a public release.
 - Review copies go to the site's `review/ai-talk-N/` folder as `full-masked-vN.mp4` and `clip-K-vN.mp4`.

@@ -54,7 +54,8 @@ thing that crosses between the two, so every edit you make happens in the plan
   hand-editing card seconds in a plan that uses a cue style, run
   `clipbot score out/<name>/plan.json --style <name>` before rendering.
 - A theme (`--theme`) is the renderer's look for the cards, captions and labels; the plan
-  does not change. Use one only when the user asks for that look: today that is `aoi`, Day
+  does not change. Pipeline AI talk videos always use `aoi` (`docs/aoi-standard.md`, L1); for
+  anything else, use a theme only when the user asks. `aoi` is Day
   One AI's Art of Intelligence on-air package, together with `--style aoi` (the look's join,
   on the Pipeline music). Put the episode number (up to 4 characters) and the on-air date (up
   to 40) in a theme file, or as `"theme": {...}` in the framing file. clipbot writes it next

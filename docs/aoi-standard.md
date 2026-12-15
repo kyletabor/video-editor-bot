@@ -20,7 +20,8 @@ Collected from Kyle's video feedback up to 2026-12-15.
 
 - **C1** Intro card: Art of Intelligence look, episode number, recording date.
 - **C2** Opens on the presenter's topic, in the presenter's words. No banter; a recap of the bot never goes first.
-- **C3** Name + title strip, about 5 s, at each speaker's first appearance.
+- **C3** Name + title strip, about 5 s, at the first appearance of each presenter, panelist
+  and host. Never for an audience member.
 - **C4** The demo step by step. Transition slides say why the step matters. Screen big, speaker tile in the corner.
 - **C5** Takeaways card.
 - **C6** Clean end: a finished point, never a setup line.
@@ -31,13 +32,15 @@ Collected from Kyle's video feedback up to 2026-12-15.
 - **E2** Never start or stop mid-word or mid-sentence.
 - **E3** Trim ums and long silences.
 - **E4** Cut off-topic breaks.
-- **E5** Run a limiter; true peak stays under 0 dB.
+- **E5** True peak stays under 0 dB. `cliprender` has no limiter and leaves hot speech as it is (a known
+  gap), so measure the finished file (`ffmpeg -af ebur128=peak=true`). If it's over, the verdict is fix;
+  don't patch the file by hand.
 - **E6** Captions are spelled right, names and product names above all.
 
 ## Privacy (how: [redaction.md](redaction.md), [full-video-masking.md](full-video-masking.md))
 
 - **P1** On a shared screen, blur the private words, never the whole screen. Boxes over more than 40% of
-  the frame are refused.
+  the frame are refused, unless the screen really is private edge to edge (`--allow-large-blur`).
 - **P2** Hide client and customer names, money amounts, personal details, record IDs, private URLs and passwords.
 - **P3** Keep bot names and avatars, tool names and generic task text readable.
 - **P4** Presenter and attendee names and faces are fine in member talk videos. This does not cover
@@ -57,7 +60,8 @@ is not a P1 failure; covering the content itself is.
 ## Checking a cut
 
 Go through the rules above one by one, on the rendered file. Reading the screen text by machine is not
-enough: also look at each distinct screen at full size. For a full talk, skip C1 to C6, T2 and T3.
+enough: also look at each distinct screen at full size. For a full talk, skip only
+C2, C4, C5, T2 and T3; the dated intro (C1), name strips (C3) and clean end (C6) still apply.
 
 Give one verdict:
 
