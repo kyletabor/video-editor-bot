@@ -54,8 +54,9 @@ is not a P1 failure; covering the content itself is.
 
 - **L1** The `aoi` theme on every talk: cards, captions, horizon wipe.
 - **L2** Links and QR codes only for public things.
-- **L3** Music only under the opening and closing cards (`"music_at": "ends"` in the framing file).
-- **L4** **Open: which music.** Kyle is deciding (2026-12-15). Don't change the current music until he does.
+- **L3** Music only under the opening and closing cards. The `aoi` style does this by itself.
+- **L4** Music: "Night Driving" by HoliznaCC0 (CC0), Kyle picked 2026-12-15. It is the `aoi` style's music
+  ([license](../assets/styles/aoi/music/LICENSE)). A cut with the old funk-organ theme needs a re-render.
 
 ## Checking a cut
 
@@ -71,4 +72,4 @@ Give one verdict:
 | **fix** | It breaks a rule | The rule (like P2) and the timestamps |
 | **ask** | Only Kyle can judge it | One question |
 
-L4 alone never makes a cut a "fix".
+Old music (L4) alone never makes a cut a "fix"; note it, so the next render picks up the new track.

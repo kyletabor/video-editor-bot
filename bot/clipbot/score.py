@@ -36,7 +36,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from .plan import REPO_ROOT, contract_path
-from .styles import Style
+from .styles import MUSIC_AT, Style
 
 RATE = 48000
 MIN_CUE = Fraction(1, 2)  # a run shorter than this stays silent
@@ -287,9 +287,6 @@ def plan_cue(seconds, position: str, blocks: Blocks, sting: int = 0) -> list[Pla
     return placements + _hold(blocks, lead + count * blocks.bar, seconds)
 
 
-MUSIC_AT = ("cards", "ends")
-
-
 def score(plan: dict, style: Style, fps: Fraction, at: str = "cards") -> list[tuple[Run, list[Placement]]]:
     """Every card run of the plan with its cue; the chapter stings rotate through the reel.
 
@@ -402,12 +399,13 @@ def describe(scored: list[tuple[Run, list[Placement]]]) -> str:
 
 
 def style_music(plan: dict, style: Style, out_dir: Path, *, gain_db: float | None = None,
-                fade_seconds: float | None = None, at: str = "cards") -> tuple[dict | None, str]:
+                fade_seconds: float | None = None, at: str | None = None) -> tuple[dict | None, str]:
     """`output.reel.music` for this plan in this style, and a line for the terminal.
 
     A bed style points the plan at the bed. A cues style writes `music-cues.wav` next to the
     plan and points at that; the plan's cards must be final first, because the file is cut to
     them (re-run `clipbot score` after editing card seconds or the transition by hand).
+    `at` (MUSIC_AT) beats the style's own `at`; without either, every card run gets a cue.
     """
     music = style.music
     if not music:
@@ -424,7 +422,7 @@ def style_music(plan: dict, style: Style, out_dir: Path, *, gain_db: float | Non
     verify_blocks(style)
     source = Path(plan["source"]["path"])
     fps = source_fps(source if source.is_absolute() else REPO_ROOT / source)
-    scored = score(plan, style, fps, at)
+    scored = score(plan, style, fps, at or music.get("at", "cards"))
     path = Path(out_dir) / "music-cues.wav"
     if not render_cues(scored, path):
         return None, f"style {style.name}: the cards are too short for any music"

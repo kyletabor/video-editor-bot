@@ -326,3 +326,18 @@ def test_music_at_ends_leaves_the_chapter_cards_quiet_but_keeps_their_place(monk
             assert cue == full
     with pytest.raises(ValueError, match="music at"):
         score.score(p, None, F(25), "slides")
+
+
+@needs_ffmpeg
+def test_aoi_plays_at_the_ends_by_itself_and_an_explicit_choice_beats_it(tmp_path, monkeypatch):
+    """Nobody has to remember "music_at": "ends" for a talk video, and its own ending closes the reel."""
+    monkeypatch.setattr(score, "source_fps", lambda path: FPS)
+    aoi = styles.load("aoi")
+    score.verify_blocks(aoi)
+    p = {**plan(), "source": {"path": "talk.mp4"}}
+    music, note = score.style_music(p, aoi, tmp_path)
+    assert "2 cues" in note and music["gain_db"] == aoi.music["gain_db"]
+    *_, (start, sting, ending, margin) = _levels(tmp_path / "music-cues.wav", [(1.3, 3.0), (14.1, 16.9), (22.0, 27.0), (29.9, 30.0)])
+    assert start > 0.2 and sting == 0 and ending > 0.2 and margin < 0.01
+    assert "3 cues" in score.style_music(p, aoi, tmp_path, at="cards")[1]
+    assert "3 cues" in score.style_music(p, styles.load("pipeline"), tmp_path)[1]

@@ -47,16 +47,16 @@ thing that crosses between the two, so every edit you make happens in the plan
   recording's length (an hour of video takes roughly 10 minutes). Tell the user
   before starting. It saves an `.srt` next to the outputs and reuses it next time.
   A sidecar transcript the user already has goes in with `--srt <file>`.
-- A Pipeline AI Talks video always gets `--style aoi` with the `aoi` theme (below): the series
-  music with the Art of Intelligence horizon wipe. For anything else, offer the styles once and keep the answer
+- A Pipeline AI Talks video always gets `--style aoi` with the `aoi` theme (below): "Night
+  Driving" under the opening and closing cards, with the Art of Intelligence horizon wipe. For anything else, offer the styles once and keep the answer
   in the framing file (`"style": "<name>"`). Music plays under the cards only; after
   hand-editing card seconds in a plan that uses a cue style, run
   `clipbot score out/<name>/plan.json --style <name>` before rendering.
 - A theme (`--theme`) is the renderer's look for the cards, captions and labels; the plan
   does not change. Pipeline AI talk videos always use `aoi` (`docs/aoi-standard.md`, L1); for
   anything else, use a theme only when the user asks. `aoi` is Day
-  One AI's Art of Intelligence on-air package, together with `--style aoi` (the look's join,
-  on the Pipeline music). Put the episode number (up to 4 characters) and the on-air date (up
+  One AI's Art of Intelligence on-air package, together with `--style aoi` (the look's music
+  and join). Put the episode number (up to 4 characters) and the on-air date (up
   to 40) in a theme file, or as `"theme": {...}` in the framing file. clipbot writes it next
   to the plan as `plan.theme.json`, and `--render` passes it on.
 - `--llm` asks the Anthropic API to pick the moments when `ANTHROPIC_API_KEY` is

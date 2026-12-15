@@ -11,9 +11,10 @@ procedure.
 ## The rule that is not negotiable
 
 **Pipeline AI Talks videos always use the Art of Intelligence look: `--style aoi --theme <file>`**
-(or `"style": "aoi"` plus `"theme"` in the framing file; `docs/aoi-standard.md`, L1). `aoi` plays the
-Pipeline music, the series theme, with the horizon wipe. Do not pick a different style for a Pipeline
-video, do not regenerate the music, and do not "improve" its blocks unless Kyle asks for exactly that.
+(or `"style": "aoi"` plus `"theme"` in the framing file; `docs/aoi-standard.md`, L1). `aoi` plays
+"Night Driving" by HoliznaCC0 (CC0), the track Kyle picked on 2026-12-15, with the horizon wipe. Do not
+pick a different style or track for a Pipeline video, and do not re-cut its blocks, unless Kyle asks for
+exactly that. The older funk-organ theme is still there as `--style pipeline`, for when he asks for it.
 
 ## The Art of Intelligence look
 
@@ -24,8 +25,8 @@ two choices, because the bot owns the sound and the joins and the renderer owns 
 uv run --project bot clipbot reel --source <file> --style aoi --theme out/<name>/theme.json --render --out out/<name>/plan.json
 ```
 
-- `--style aoi`: the Pipeline cues, cut exactly as `pipeline` cuts them, and the brand's 0.6 s
-  horizon wipe at every join (`render/cliprender/themes/horizon_wipe.py`).
+- `--style aoi`: "Night Driving" under the opening and closing cards only, ending on the song's own
+  last chord, and the brand's 0.6 s horizon wipe at every join (`render/cliprender/themes/horizon_wipe.py`).
 - `--theme`: the title card, the chapter counter and progress bar, the end card, and captions
   and labels on navy panels. The theme file holds the per-episode values:
   `{"theme": "aoi", "episode": "04", "date": "Friday, October 9"}`. Plain `--theme aoi` leaves

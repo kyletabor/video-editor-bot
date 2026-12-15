@@ -26,7 +26,8 @@ fading mid-phrase (score.py explains the rules).
       "vamp": [{"file": "music/riff-1.flac", "resolved": "music/sting-1.flac"}, {"file": "music/riff-2.flac"}],
       "stings": ["music/riff-2.flac", "music/sting-1.flac"],
       "hold": {"file": "music/hold.flac", "seconds": 5.7},
-      "outro": {"file": "music/outro.flac", "seconds": 6.08, "lead_bars": 1}
+      "outro": {"file": "music/outro.flac", "seconds": 6.08, "lead_bars": 1},
+      "at": "cards"
     }
 
 Every block starts exactly on its first beat and carries its ring-out past its nominal length
@@ -35,7 +36,9 @@ towards home, used when the held chord or the outro follows instead of the next 
 `stings` are the one-bar phrases a chapter card gets, in rotation; they default to the vamp
 bars that already resolve. `hold.seconds` is how long the held chord sustains before it dies
 on its own, `outro.seconds` the whole file, and `outro.lead_bars` the bars before its final
-chord (dropped when the last cards are too short for the whole ending).
+chord (dropped when the last cards are too short for the whole ending). `at` is where the music
+plays: "cards" (a cue on every card run, the default) or "ends" (only the opening and the
+closing). The framing file's `music_at` and `clipbot score --music-at` beat it.
 
 `transition` is the plan's `output.reel.transition`: cut, dip, dissolve, or `module` with the
 path of a code-drawn transition file (docs/styles.md).
@@ -55,6 +58,7 @@ from .plan import REPO_ROOT, contract_path
 
 STYLES_DIR = REPO_ROOT / "assets" / "styles"
 MUSIC_KINDS = ("bed", "cues")
+MUSIC_AT = ("cards", "ends")  # where a cue style plays: every card run, or the first and last only
 TRANSITIONS = ("cut", "dip", "dissolve", "module")
 GAIN_RANGE = (-40.0, 0.0)  # contract: music.gain_db
 FADE_RANGE = (0.0, 5.0)  # contract: music.fade_seconds
@@ -131,7 +135,7 @@ def _music(data, root: Path, where: str) -> dict | None:
         if "fade_seconds" in data:
             out["fade_seconds"] = _number(data["fade_seconds"], f"{where}.fade_seconds", *FADE_RANGE)
         return out
-    _keys(data, where, ("kind", "bpm", "beats_per_bar", "gain_db", "pickup", "vamp", "stings", "hold", "outro"),
+    _keys(data, where, ("kind", "bpm", "beats_per_bar", "gain_db", "pickup", "vamp", "stings", "hold", "outro", "at"),
           ("bpm", "vamp", "hold"))
     out["bpm"] = _number(data["bpm"], f"{where}.bpm", 30, 300)
     beats = data.get("beats_per_bar", 4)
@@ -168,6 +172,10 @@ def _music(data, root: Path, where: str) -> dict | None:
         out["outro"] = {"file": _file(root, data["outro"]["file"], f"{where}.outro.file"),
                         "seconds": _number(data["outro"]["seconds"], f"{where}.outro.seconds", 0.5, 120),
                         "lead_bars": lead}
+    if "at" in data:
+        if data["at"] not in MUSIC_AT:
+            raise ValueError(f"{where}.at: expected one of {', '.join(MUSIC_AT)}")
+        out["at"] = data["at"]
     return out
 
 

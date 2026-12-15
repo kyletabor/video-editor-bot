@@ -18,7 +18,8 @@ the framing file overrides them wherever it says something.
       "opening_seconds": 7, "closing_seconds": 7, "outro_seconds": 6,   -> per card, 1-10
       "music_gain_db": -14, "music_fade_seconds": 1.0,   -> output.reel.music (needs --music or a style)
       "music_at": "ends",                      -> a cues style plays only at the open and the close,
-                                                  not a sting on every chapter card ("cards", the default)
+                                                  not a sting on every chapter card ("cards");
+                                                  left out, the style decides (aoi: ends)
       "audio_fade_seconds": 0.2,               -> clip audio fade at every cut, 0-1
       "transition": "dip"  |  {"kind": "dissolve", "seconds": 0.5},
       "style": "pipeline",                     -> the style pack (styles.py); --style overrides it
