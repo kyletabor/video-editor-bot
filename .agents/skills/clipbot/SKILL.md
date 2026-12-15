@@ -151,10 +151,14 @@ private **words**, never the whole screen ([docs/redaction.md](../../../docs/red
 - Hand-drawn boxes are word- or line-sized. The run refuses boxes covering
   more than 40% of the frame; pass `--allow-large-blur` only for a screen
   that is private edge to edge, and say so in the report.
+- For a talk video, also check rules P1 to P5 in [docs/aoi-standard.md](../../../docs/aoi-standard.md).
 - Then run `clipbot check-redaction` and look at every distinct screen
   zoomed in: each sensitive word is gone, and the screen is still readable.
 
 ## The talk video standard (Kyle approved 2026-12-14)
+
+**Checklist for every talk video: [docs/aoi-standard.md](../../../docs/aoi-standard.md).** Read it before
+picking moments, and go through it rule by rule before calling a cut done. It wins where this skill differs.
 
 Every talk video, reel or full session, gets both of these unless the user says otherwise:
 
@@ -185,6 +189,8 @@ new pilot. Needs `tesseract` (`brew install tesseract`).
   run; 130 is Ctrl-C. Existing outputs need `--overwrite`.
 - Confirm with `ffprobe` that the reel and clips exist and their durations match
   the rows; the reel is the clips plus cards, in order.
+- A talk video also gets a verdict (pass, fix or ask) against
+  [docs/aoi-standard.md](../../../docs/aoi-standard.md), with the rule and timestamps for each fix.
 - Never claim a render without the output file. Never "fix" a cut with ffmpeg
   directly: change the plan or the moments file and re-render.
 

@@ -56,6 +56,8 @@ videos:
 
 ## Check by eye
 
+For a talk video, this is the privacy part (P1 to P5) of the checklist in [aoi-standard.md](aoi-standard.md).
+
 `clipbot check-redaction` reads the rendered reel back for anything still readable.
 After that, look at each distinct screen at full size or zoomed in. Every sensitive
 word should be gone, and the screen should still be readable. A screen that is a grey
