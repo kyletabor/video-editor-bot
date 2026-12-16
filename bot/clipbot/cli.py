@@ -41,6 +41,7 @@ from . import outline as outl
 from . import plan as planmod
 from . import probe as probemod
 from . import redact as redactmod
+from . import sharearea as sharemod
 from . import reel as reelmod
 from . import score as scoremod
 from . import select as sel
@@ -627,11 +628,34 @@ def cmd_check_redaction(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_check_coverage(a: argparse.Namespace) -> int:
+    """Compare a masked copy or a finished cut with the original: how much of the shared screen is hidden (sharearea.py)."""
+    samples = sharemod.compare(a.original, a.video, offset=a.offset, every=a.every)
+    shared = [s for s in samples if s.sharing]
+    if not shared:
+        print(f"coverage: no shared screen in {a.video}; the whole frame was measured")
+    for label, group in (("shared screen", shared), ("whole frame, nobody sharing", [s for s in samples if not s.sharing])):
+        if group:
+            worst = max(group, key=lambda s: s.hidden)
+            over = sum(s.hidden > a.limit for s in group) / len(group)
+            print(f"{label}: {len(group) * a.every / 60:.1f} min, over {a.limit:.0%} hidden in {over:.0%} of it, "
+                  f"worst {worst.hidden:.0%} at {_hms(worst.t)}")
+    found = sharemod.too_much(samples, a.limit, every=a.every)
+    for start, end, share in found:
+        print(f"{_hms(start)}-{_hms(end)}\tup to {share:.0%} hidden")
+    if found:
+        print(f"coverage: {a.video} hides more than {a.limit:.0%} of the screen in {len(found)} stretch(es); blur the "
+              "private words, not the screen (docs/redaction.md)", file=sys.stderr)
+        return 1
+    print(f"coverage: never over {a.limit:.0%} hidden for {sharemod.MIN_SECONDS:g} s in {len(samples)} frames")
+    return 0
+
+
 OCR_HELP = ("OCR for auto/text: vision (Apple Vision: macOS and the vision extra; reads small shared-screen "
             "text), tesseract (on PATH), or auto (default): vision when it loads, else tesseract")
 
 
-LARGE_HELP = (f"apply a redactions file even where its boxes cover more than {redactmod.LARGE_SHARE:.0%}% of the frame "
+LARGE_HELP = (f"apply the blur even where it covers more than {redactmod.LARGE_SHARE:.0%}% of the shared screen "
               "(refused by default: blur the private words, not the screen; docs/redaction.md)")
 
 
@@ -771,6 +795,17 @@ def main(argv: list[str] | None = None) -> int:
     pck.add_argument("--min-length", type=int, default=3,
                      help="ignore hits shorter than this many characters: OCR noise (default 3)")
     pck.set_defaults(fn=cmd_check_redaction)
+
+    pcv = sub.add_parser("check-coverage", help="compare a masked copy or cut with the original: how much of the shared "
+                                                "screen is hidden (exit 1 over the limit)")
+    pcv.add_argument("--original", required=True, help="the unmasked recording")
+    pcv.add_argument("--video", required=True, help="the masked copy, or a cut that only had its start or end trimmed")
+    pcv.add_argument("--offset", type=float, default=0.0, help="the original's time, in seconds, at the video's 0:00 (default 0)")
+    pcv.add_argument("--every", type=float, default=sharemod.EVERY,
+                     help=f"seconds between the frames compared (default {sharemod.EVERY:g})")
+    pcv.add_argument("--limit", type=float, default=redactmod.LARGE_SHARE,
+                     help=f"largest share of the shared screen that may be hidden (default {redactmod.LARGE_SHARE:g})")
+    pcv.set_defaults(fn=cmd_check_coverage)
 
     pst = sub.add_parser("styles", help="list the style packs (assets/styles/)")
     pst.set_defaults(fn=cmd_styles)
