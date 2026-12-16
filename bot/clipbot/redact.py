@@ -1067,8 +1067,10 @@ def run(source: str | Path, mode: str, spans: list[tuple[float, float]], out_dir
     log(f"redact: {len(redactions)} region(s) to blur{f' ({detail})' if detail else ''}; listed in {listing}")
     if not redactions:
         return None, []
-    areas = sharearea.share_areas(source, info.width, info.height, start=max(0.0, min(r.start for r in redactions)),
-                                  end=max(r.end for r in redactions))
+    # every span, not just where boxes are now: the read-back below can add boxes anywhere in them
+    ends = [*spans, *((r.start, r.end) for r in redactions)]
+    areas = sharearea.share_areas(source, info.width, info.height, start=max(0.0, min(a for a, _ in ends)),
+                                  end=max(b for _, b in ends))
     refuse_large(redactions, info, areas, allow=allow_large, log=log)
     copy = redacted_path(source, out_dir)
     apply(source, redactions, copy, log=log)

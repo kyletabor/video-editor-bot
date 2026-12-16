@@ -141,9 +141,11 @@ def test_compare_refuses_a_file_cut_off_in_the_middle(tmp_path):
     _share_video(original, seconds=20)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(original), "-c", "copy", "-movflags", "+faststart", str(cut)],
                    check=True)
-    cut.write_bytes(cut.read_bytes()[: cut.stat().st_size // 2])  # still says it is 20 s long
-    with pytest.raises(RuntimeError, match="cut short or damaged|failed"):
-        sa.compare(original, cut)
+    data = cut.read_bytes()
+    for part in (0.5, 0.8):  # the file still says it is 20 s long
+        cut.write_bytes(data[: int(len(data) * part)])
+        with pytest.raises(RuntimeError, match="cut short or damaged|failed"):
+            sa.compare(original, cut)
 
 
 @needs_ffmpeg
@@ -190,7 +192,7 @@ def test_run_takes_one_word_in_the_last_half_second(tmp_path):
 def test_a_copy_refused_after_the_read_back_loses_its_normal_name(tmp_path, monkeypatch):
     src = tmp_path / "talk.mp4"
     _share_video(src)
-    whole = Redaction(1, 5, (200, 260, 1200, 560), "found on reading back")
+    whole = Redaction(5, 8, (200, 260, 1200, 560), "found on reading back")
     monkeypatch.setattr(rd, "detect", lambda *a, **k: [Redaction(1, 2, (300, 300, 60, 20), "word")])
     monkeypatch.setattr(rd, "check_and_patch", lambda s, c, r, *a, **k: [*r, whole])
     monkeypatch.setattr(rd, "pick_engine", lambda *a, **k: "vision", raising=False)
@@ -211,3 +213,10 @@ def test_compare_refuses_a_useless_interval(tmp_path):
     for every in (0, -1, 3):
         with pytest.raises(ValueError, match="every"):
             sa.compare(tmp_path / "a.mp4", tmp_path / "b.mp4", every=every)
+
+
+def test_too_much_catches_a_four_second_mask_at_any_interval():
+    for every in (0.5, 0.7, 1.0, 1.5, 1.7, 1.9, 2.0):
+        for start in (2.0, 2.1, 2.9, 3.3):
+            samples = [sa.Sample(k * every, 0.9 if start <= k * every < start + 4 else 0.0, True) for k in range(30)]
+            assert sa.too_much(samples, 0.4, every=every), (every, start)

@@ -24,6 +24,7 @@ Two uses:
 
 from __future__ import annotations
 
+import re
 import subprocess
 import tempfile
 from collections.abc import Iterator
@@ -42,6 +43,7 @@ SURROUND = 24  # Meet's letterbox around a shared screen is 0 or 17; anything br
 LIT_SHARE = 0.02  # a row or column belongs to the screen when this much of it is lit
 CHANGED = 6  # mean difference in a cell (0-255): above re-encoding noise, below a blurred line of text
 GAP = 2  # cells: plain gaps this wide on each side inside a hidden patch count as hidden
+END_SLACK = 1.5  # seconds the sound may run on after the last picture; under MIN_SECONDS
 LENGTH_SLACK = 2.0  # seconds two copies of one recording may differ in length
 MIN_SECONDS = 4.0  # shorter than this is a page switch caught between two frames, not a mask
 
@@ -103,11 +105,25 @@ def _expect(got: int, seconds: float, every: float, what: str) -> None:
         raise RuntimeError(f"coverage: read {got} of {need} frames of {what}: the file is cut short or damaged")
 
 
+def whole_length(path: str | Path) -> float:
+    """The video's length in seconds, checked against its last picture: a file cut off part way still
+    states its full length and can be read without an ffmpeg error, so the length alone proves nothing."""
+    length = probe(path).duration_seconds
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,dts_time",
+                          "-of", "csv=p=0", str(path)], capture_output=True, text=True).stdout
+    times = [float(v) for v in re.findall(r"-?\d+\.\d+", out)]
+    last = max(times, default=0.0)
+    if length - last > END_SLACK:
+        raise RuntimeError(f"coverage: {path} says it is {length:.1f} s long but its pictures stop at {last:.1f} s: "
+                           "the file is cut short or damaged")
+    return length
+
+
 def share_areas(source: str | Path, width: int, height: int, *, every: float = AREA_EVERY,
                 start: float = 0.0, end: float | None = None) -> list[tuple[float, float, Box | None]]:
     """(start, end, box in source pixels or None) covering [start, end] of `source`, neighbours
     with the same box joined. A box is the shared screen; None means nobody is sharing."""
-    length = probe(source).duration_seconds
+    length = whole_length(source)
     last = length if end is None else max(end, start)
     start = max(0.0, min(start, length - 2 * every))  # a range at the very end still needs a frame to look at
     cut = ["-ss", f"{start:.3f}", "-t", f"{last - start + every:.3f}"]
@@ -179,7 +195,7 @@ def compare(original: str | Path, video: str | Path, *, offset: float = 0.0, eve
     that ends before the original is refused unless `seconds` says how long it is meant to be."""
     if not 0 < every <= MAX_EVERY:
         raise ValueError(f"coverage: every must be over 0 and at most {MAX_EVERY:g} s")
-    rest, length = probe(original).duration_seconds - offset, probe(video).duration_seconds
+    rest, length = whole_length(original) - offset, whole_length(video)
     want = rest if seconds is None else seconds
     if offset < 0 or rest <= 0 or abs(length - want) > LENGTH_SLACK or want > rest + LENGTH_SLACK:
         raise ValueError(f"coverage: {video} is {length:.1f} s, but {want:.1f} s was expected ({rest:.1f} s of the original "
@@ -206,7 +222,9 @@ def compare(original: str | Path, video: str | Path, *, offset: float = 0.0, eve
 
 def too_much(samples: list[Sample], share: float, *, every: float = EVERY,
              min_seconds: float = MIN_SECONDS) -> list[tuple[float, float, float]]:
-    """(start, end, largest share) of each stretch that hides more than `share` for `min_seconds` or longer."""
+    """(start, end, largest share) of each stretch that hides more than `share` for `min_seconds` or longer.
+    A mask of exactly `min_seconds` can begin just after one sample and end just before another, so one
+    interval is allowed for: a slightly shorter mask may be listed, a long enough one is never missed."""
     runs: list[list[float]] = []
     for s in samples:
         if s.hidden <= share:
@@ -215,4 +233,4 @@ def too_much(samples: list[Sample], share: float, *, every: float = EVERY,
             runs[-1][1:] = [s.t, max(runs[-1][2], s.hidden)]
         else:
             runs.append([s.t, s.t, s.hidden])
-    return [(a, b + every, m) for a, b, m in runs if b + every - a >= min_seconds]
+    return [(a, b + every, m) for a, b, m in runs if b + every - a > min_seconds - every + 1e-6]
