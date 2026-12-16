@@ -56,7 +56,10 @@ is not a P1 failure; covering the content itself is.
 - **L2** Links and QR codes only for public things.
 - **L3** Music only under the opening and closing cards. The `aoi` style does this by itself.
 - **L4** Music: "Night Driving" by HoliznaCC0 (CC0), Kyle picked 2026-12-15. It is the `aoi` style's music
-  ([license](../assets/styles/aoi/music/LICENSE)). A cut with the old funk-organ theme needs a re-render.
+  ([license](../assets/styles/aoi/music/LICENSE)). A cut with the old funk-organ theme
+  needs new music in its plan, then a render: `clipbot score PLAN --style aoi`, then `cliprender`. Rendering the
+  old plan alone keeps the old music. Give the closing cards 7 seconds or more together: under about 6.2 s the
+  song's own ending doesn't fit and its last chord is faded out instead.
 
 ## Checking a cut
 
@@ -72,4 +75,4 @@ Give one verdict:
 | **fix** | It breaks a rule | The rule (like P2) and the timestamps |
 | **ask** | Only Kyle can judge it | One question |
 
-Old music (L4) alone never makes a cut a "fix"; note it, so the next render picks up the new track.
+Old music (L4) alone never makes a cut a "fix"; note it, so the next version is re-scored with the new track.

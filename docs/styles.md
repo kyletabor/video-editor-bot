@@ -75,7 +75,8 @@ beat it.
 
 `aoi` shows how to cut cues from a finished recording instead of a synthesizer:
 `assets/styles/aoi/music/cut.py` slices "Night Driving" on its 95 BPM grid, with the song's own
-final chord as both the held chord and the outro.
+final chord as both the held chord and the outro. Its ending needs about 6.2 s of closing cards;
+shorter ones get the held chord, faded.
 
 ## Make a new style
 
