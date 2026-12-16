@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 
 import pytest
 
@@ -201,6 +202,7 @@ def test_a_copy_refused_after_the_read_back_loses_its_normal_name(tmp_path, monk
     assert not (tmp_path / "out" / "talk.redacted.mp4").exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in ffmpeg is a shell script")
 def test_frames_does_not_hang_on_a_flood_of_errors(tmp_path, monkeypatch):
     fake = tmp_path / "ffmpeg"
     fake.write_text("#!/bin/sh\nhead -c 400000 /dev/zero >&2\nprintf abcd\n")

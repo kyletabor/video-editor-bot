@@ -94,8 +94,9 @@ def _frames(args: list[str], size: int) -> Iterator[bytes]:
 
 def _sampled(every: float) -> str:
     """A filter that gives the picture at 0, every, 2 * every ... seconds, and goes on for one sample past
-    the end: `start_time=0` and `round=up` put a frame at the time it is labelled with (`near` was 1 s late)."""
-    return f"setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={every:.3f},fps={1 / every:.6f}:start_time=0:round=up"
+    the end: `start_time=0` and `round=up` put a frame at the time it is labelled with (`near` was 1 s late).
+    `tpad` comes first: in ffmpeg 7, `setpts` drops the frame rate and the added pictures get no length."""
+    return f"tpad=stop_mode=clone:stop_duration={every:.3f},setpts=PTS-STARTPTS,fps={1 / every:.6f}:start_time=0:round=up"
 
 
 def _expect(got: int, seconds: float, every: float, what: str) -> None:
