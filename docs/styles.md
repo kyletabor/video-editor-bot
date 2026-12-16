@@ -28,7 +28,7 @@ uv run --project bot clipbot reel --source talk.mp4 --style aoi --theme out/talk
 | Style | Music | Transition | Use it for |
 |---|---|---|---|
 | `pipeline` | "Stank": funk organ, swung drums, 104 BPM. Cut as cues (below) | dip | The original Pipeline AI Talks look. New talk videos use `aoi`, below ([aoi-standard.md](aoi-standard.md), L1) |
-| `aoi` | The same "Stank" cues as `pipeline` | horizon wipe, drawn in code (0.6 s) | **Every Pipeline AI Talks video**, in Day One AI's Art of Intelligence look. Pair with `--theme aoi` |
+| `aoi` | "Night Driving" by HoliznaCC0 (CC0), 95 BPM, under the opening and closing cards only | horizon wipe, drawn in code (0.6 s) | **Every Pipeline AI Talks video**, in Day One AI's Art of Intelligence look. Pair with `--theme aoi` |
 | `future` | "Signal" bed | token stream, drawn in code | Product and AI-explainer reels that want a tech look |
 | `signal` | "Signal": interlocking plucks, 96 BPM, no drum kit | dissolve | Light forward motion |
 | `aurora` | "Aurora": pad and bells, 85 BPM | dissolve | Quiet, reflective material |
@@ -68,6 +68,15 @@ card seconds or the transition by hand, run `clipbot score out/<name>/plan.json 
 
 Level: `gain_db` in the style (framing `music_gain_db` overrides it). `pipeline` sits about
 4 LU under the speech.
+
+Where it plays: `"at"` in the style, `"cards"` (every card run, the default) or `"ends"` (the
+opening and the closing only, what `aoi` uses). Framing `"music_at"` and `clipbot score --music-at`
+beat it.
+
+`aoi` shows how to cut cues from a finished recording instead of a synthesizer:
+`assets/styles/aoi/music/cut.py` slices "Night Driving" on its 95 BPM grid, with the song's own
+final chord as both the held chord and the outro. Its ending needs about 6.2 s of closing cards;
+shorter ones get the held chord, faded.
 
 ## Make a new style
 

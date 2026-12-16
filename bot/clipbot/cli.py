@@ -392,7 +392,7 @@ def cmd_reel(a: argparse.Namespace) -> int:
             music, note = scoremod.style_music(
                 plan, style, out_dir, gain_db=framing.music_gain_db if framing else None,
                 fade_seconds=framing.music_fade_seconds if framing else None,
-                at=(framing.music_at if framing and framing.music_at else "cards"),
+                at=framing.music_at if framing else None,
             )
             if music:
                 reel["music"] = music
@@ -779,8 +779,9 @@ def main(argv: list[str] | None = None) -> int:
     psc.add_argument("plan", help="edit plan JSON with an output.reel (clipbot reel --out)")
     psc.add_argument("--style", required=True, help="style name or directory")
     psc.add_argument("--gain-db", type=float, default=None, help="music level under the cards (default: the style's)")
-    psc.add_argument("--music-at", default="cards", choices=scoremod.MUSIC_AT,
-                     help="cards: a cue on every run of slides (default); ends: only the opening and the closing")
+    psc.add_argument("--music-at", default=None, choices=scoremod.MUSIC_AT,
+                     help="cards: a cue on every run of slides; ends: only the opening and the closing "
+                          "(default: the style's, else cards)")
     psc.set_defaults(fn=cmd_score)
 
     pa = sub.add_parser("audit-plan", help="measure the audio on both sides of every segment edge of a plan")

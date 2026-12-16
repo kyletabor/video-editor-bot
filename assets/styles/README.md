@@ -10,7 +10,7 @@ How they work and how to make one: [`docs/styles.md`](../../docs/styles.md). The
 | `signal/` | `music/signal.mp3`, `music/synth.py` | Written as code by a Sonnet 5.5 agent, 2026-10-01 |
 | `aurora/` | `music/aurora.mp3`, `music/synth.py` | Written as code by a Sonnet 5.5 agent, 2026-10-01 |
 | `future/` | `style.json` only | Signal's bed with the token-stream transition |
-| `aoi/` | `style.json` only | The Pipeline cue blocks (`../pipeline/music/`) with the Art of Intelligence horizon wipe (`render/cliprender/themes/horizon_wipe.py`, the renderer's). Made for Day One AI's Art of Intelligence look, 2026-10-18 |
+| `aoi/` | `music/night-driving.mp3` (the full track), eleven cue blocks in `music/*.flac`, `music/cut.py`, `music/LICENSE` | "Night Driving" by HoliznaCC0 (CC0), cut on the beat by `cut.py`, with the Art of Intelligence horizon wipe (`render/cliprender/themes/horizon_wipe.py`, the renderer's). Made for Day One AI's Art of Intelligence look, 2026-10-18; music picked by Kyle, 2026-12-15 |
 | `classic/` | `style.json` only | Points at `../music/bed.mp3` (1924, US public domain; see `../music/LICENSE`) |
 | `transitions/` | six `.py` files | Code-drawn transitions (`scripts/style_lab.py` has the contract). Five written by Sonnet 5.5 agents on 2026-10-01, plus `plain_dissolve.py` as the minimal example |
 
@@ -20,7 +20,8 @@ Everything under `pipeline/`, `signal/`, `aurora/` and `transitions/` is origina
 for this project: the audio is the output of the `synth.py` beside it (numpy and scipy
 oscillators, filters and noise; no samples, no recordings, no third-party material), and the
 transitions are plain Python. Nothing here needs a licence from anyone outside the project.
-`classic/`, `future/` and `aoi/` add no audio of their own.
+`classic/` and `future/` add no audio of their own. `aoi/music/` is a third-party recording under
+CC0 1.0 ([`aoi/music/LICENSE`](aoi/music/LICENSE)): free to use, no credit required.
 
 ## Rebuilding the Pipeline theme
 
