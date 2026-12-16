@@ -77,7 +77,8 @@ uv run --project bot clipbot check-coverage --original talk.mp4 --video talk.red
 ```
 
 For a finished full talk with only its start or end trimmed, give the finished file as `--video` and
-`--offset` (the original's time at its 0:00, in seconds). Over 40% of the shared screen for 4 s or longer
+`--offset` (the original's time at its 0:00, in seconds), plus `--seconds` (its length) when the end is
+trimmed. A video shorter than expected is refused, so a cut-off file can't pass. Over 40% of the shared screen for 4 s or longer
 is a P1 **fix**; put the listed times in the verdict. The numbers are close estimates, so also look at the
 worst moment by eye.
 

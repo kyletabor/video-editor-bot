@@ -25,18 +25,24 @@ Two uses:
 from __future__ import annotations
 
 import subprocess
+import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from .probe import probe
+
 GRID = (160, 90)  # cells the picture is measured in: 12 px each on a 1080p recording
 EVERY = 2.0  # seconds between the frames compared
+AREA_EVERY = 0.5  # seconds between looks at where the shared screen is
+MAX_EVERY = 2.0  # coarser than this, a mask of MIN_SECONDS can fall between frames
 SIDE = 3 / 4  # the speaker column starts here
 COLUMN_BLACK = 8  # mean brightness of the column above and below the tile during a share
 SURROUND = 24  # Meet's letterbox around a shared screen is 0 or 17; anything brighter is the screen
 LIT_SHARE = 0.02  # a row or column belongs to the screen when this much of it is lit
 CHANGED = 6  # mean difference in a cell (0-255): above re-encoding noise, below a blurred line of text
 GAP = 2  # cells: plain gaps this wide on each side inside a hidden patch count as hidden
+LENGTH_SLACK = 2.0  # seconds two copies of one recording may differ in length
 MIN_SECONDS = 4.0  # shorter than this is a page switch caught between two frames, not a mask
 
 Box = tuple[int, int, int, int]
@@ -62,39 +68,53 @@ def share_box(gray: bytes, cols: int = GRID[0], rows: int = GRID[1]) -> Box | No
 def _frames(args: list[str], size: int) -> Iterator[bytes]:
     """Raw frames of `size` bytes from an ffmpeg command. An ffmpeg error is an error here:
     a check that stopped half way must not read as a pass."""
-    try:
-        proc = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", *args, "-f", "rawvideo", "-"],
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    except FileNotFoundError as e:
-        raise RuntimeError("ffmpeg not found on PATH") from e
-    finished = False
-    try:
-        while len(data := proc.stdout.read(size)) == size:
-            yield data
-        finished = True
-    finally:
-        if not finished:
-            proc.kill()
-        err = proc.stderr.read().decode(errors="replace").strip()
-        proc.stdout.close()
-        proc.stderr.close()
-        code = proc.wait()
-    if code:
-        raise RuntimeError(f"coverage: ffmpeg failed: {(err.splitlines() or ['no output'])[-1]}")
+    with tempfile.TemporaryFile() as errors:  # a file, not a pipe: a damaged video can fill a pipe and hang ffmpeg
+        try:
+            proc = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", *args, "-f", "rawvideo", "-"],
+                                    stdout=subprocess.PIPE, stderr=errors)
+        except FileNotFoundError as e:
+            raise RuntimeError("ffmpeg not found on PATH") from e
+        finished = False
+        try:
+            while len(data := proc.stdout.read(size)) == size:
+                yield data
+            finished = True
+        finally:
+            if not finished:
+                proc.kill()
+            proc.stdout.close()
+            code = proc.wait()
+        if code:
+            errors.seek(0)
+            lines = errors.read().decode(errors="replace").strip().splitlines()
+            raise RuntimeError(f"coverage: ffmpeg failed: {(lines or ['no output'])[-1]}")
 
 
-def _small(every: float) -> str:
-    return f"fps={1 / every:.6f}:round=near,scale={GRID[0]}:{GRID[1]}:flags=area,format=gray"
+def _sampled(every: float) -> str:
+    """A filter that gives the picture at 0, every, 2 * every ... seconds, and goes on for one sample past
+    the end: `start_time=0` and `round=up` put a frame at the time it is labelled with (`near` was 1 s late)."""
+    return f"setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={every:.3f},fps={1 / every:.6f}:start_time=0:round=up"
 
 
-def share_areas(source: str | Path, width: int, height: int, *, every: float = EVERY,
+def _expect(got: int, seconds: float, every: float, what: str) -> None:
+    """A truncated file can end early without an ffmpeg error: too few frames is an error, not a pass."""
+    need = int(seconds / every) + 1
+    if got < need - 1:
+        raise RuntimeError(f"coverage: read {got} of {need} frames of {what}: the file is cut short or damaged")
+
+
+def share_areas(source: str | Path, width: int, height: int, *, every: float = AREA_EVERY,
                 start: float = 0.0, end: float | None = None) -> list[tuple[float, float, Box | None]]:
     """(start, end, box in source pixels or None) covering [start, end] of `source`, neighbours
     with the same box joined. A box is the shared screen; None means nobody is sharing."""
-    cut = ["-ss", f"{start:.3f}"] + (["-t", f"{end - start + every:.3f}"] if end is not None else [])
+    length = probe(source).duration_seconds
+    last = length if end is None else max(end, start)
+    start = max(0.0, min(start, length - 2 * every))  # a range at the very end still needs a frame to look at
+    cut = ["-ss", f"{start:.3f}", "-t", f"{last - start + every:.3f}"]
     cols, rows = GRID
     out: list[tuple[float, float, Box | None]] = []
-    for k, gray in enumerate(_frames([*cut, "-i", str(source), "-map", "0:v:0", "-vf", _small(every)], cols * rows)):
+    for k, gray in enumerate(_frames([*cut, "-i", str(source), "-map", "0:v:0", "-vf",
+                                       f"{_sampled(every)},scale={cols}:{rows}:flags=area,format=gray"], cols * rows)):
         cell = share_box(gray)
         box = None
         if cell:
@@ -108,6 +128,8 @@ def share_areas(source: str | Path, width: int, height: int, *, every: float = E
             out.append((a, b, box))
     if not out:
         raise RuntimeError(f"coverage: no frames read from {source}")
+    _expect(k + 1, min(last, length) - start, every, str(source))
+    out[-1] = (out[-1][0], max(out[-1][1], last), out[-1][2])  # nothing after the last sample goes unmeasured
     return out
 
 
@@ -149,16 +171,26 @@ def hidden_share(diff: bytes, box: Box | None, cols: int = GRID[0], rows: int = 
     return sum(fill_gaps(cells, w, h)) / len(cells)
 
 
-def compare(original: str | Path, video: str | Path, *, offset: float = 0.0, every: float = EVERY) -> list[Sample]:
+def compare(original: str | Path, video: str | Path, *, offset: float = 0.0, every: float = EVERY,
+            seconds: float | None = None) -> list[Sample]:
     """What `video` hides of `original`, every `every` seconds. `offset`: the original's time at
     the video's 0:00, for a copy with its start trimmed. The two must run in step: a cut with
-    pieces removed is checked through its masked copy, which has the original's timeline."""
+    pieces removed is checked through its masked copy, which has the original's timeline. A video
+    that ends before the original is refused unless `seconds` says how long it is meant to be."""
+    if not 0 < every <= MAX_EVERY:
+        raise ValueError(f"coverage: every must be over 0 and at most {MAX_EVERY:g} s")
+    rest, length = probe(original).duration_seconds - offset, probe(video).duration_seconds
+    want = rest if seconds is None else seconds
+    if offset < 0 or rest <= 0 or abs(length - want) > LENGTH_SLACK or want > rest + LENGTH_SLACK:
+        raise ValueError(f"coverage: {video} is {length:.1f} s, but {want:.1f} s was expected ({rest:.1f} s of the original "
+                         "follow the offset). A cut with its end trimmed needs its length stated (--seconds); anything "
+                         "else is cut short, or is not in step with the original")
     cols, rows = GRID
     n = cols * rows
     # original and copy come from one ffmpeg run, as [small original | small difference] side by side: the
     # difference is taken at full size, where blurred text still differs from sharp text
-    graph = (f"[0:v:0]fps={1 / every:.6f}:round=near,format=gbrp,split[o1][o2];"
-             f"[1:v:0]fps={1 / every:.6f}:round=near,format=gbrp[c0];[c0][o1]scale2ref[c][o];"
+    graph = (f"[0:v:0]{_sampled(every)},format=gbrp,split[o1][o2];"
+             f"[1:v:0]{_sampled(every)},format=gbrp[c0];[c0][o1]scale2ref[c][o];"
              f"[o][c]blend=all_mode=difference:shortest=1,format=gray,scale={cols}:{rows}:flags=area[d];"
              f"[o2]format=gray,scale={cols}:{rows}:flags=area[s];[s][d]vstack=shortest=1[v]")
     args = ["-ss", f"{offset:.3f}", "-i", str(original), "-i", str(video), "-filter_complex", graph, "-map", "[v]"]
@@ -168,6 +200,7 @@ def compare(original: str | Path, video: str | Path, *, offset: float = 0.0, eve
         out.append(Sample(k * every, hidden_share(pair[n:], box), box is not None))
     if not out:
         raise RuntimeError(f"coverage: no frames to compare in {original} and {video}")
+    _expect(len(out), min(length, rest), every, f"{original} and {video}")
     return out
 
 

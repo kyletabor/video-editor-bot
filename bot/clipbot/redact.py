@@ -1075,7 +1075,11 @@ def run(source: str | Path, mode: str, spans: list[tuple[float, float]], out_dir
     if mode == "auto":
         redactions = check_and_patch(source, copy, redactions, spans, info=info, terms=terms, ocr=ocr, log=log)
         write_redactions(listing, redactions)
-        refuse_large(redactions, info, areas, allow=allow_large, log=log)  # the read-back added boxes
+        try:
+            refuse_large(redactions, info, areas, allow=allow_large, log=log)  # the read-back added boxes
+        except ValueError:
+            copy.replace(copy.with_name(copy.stem + ".refused" + copy.suffix))  # no plan may pick it up
+            raise
     return copy, redactions
 
 

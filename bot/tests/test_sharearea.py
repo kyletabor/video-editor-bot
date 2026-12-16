@@ -72,12 +72,12 @@ def test_too_much_joins_neighbours_and_drops_a_single_frame():
     assert sa.too_much(s, 0.4) == [(6, 12, 0.7)]
 
 
-def _share_video(path, extra: str = "") -> None:
-    """8 s, 1920x1080: a shared screen full of fine detail at left, a speaker tile at right; `extra` filters on top."""
+def _share_video(path, extra: str = "", seconds: int = 8) -> None:
+    """8 s unless told otherwise, 1920x1080: a shared screen full of fine detail at left, a speaker tile at right; `extra` filters on top."""
     graph = ("[1:v]scale=1440:608:flags=neighbor[s];[0:v][s]overlay=0:236[a];[a][2:v]overlay=1440:404"
              f"{extra},format=yuv420p[v]")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=1920x1080:r=12:d=8",
-                    "-f", "lavfi", "-i", "testsrc2=s=360x152:r=12:d=8", "-f", "lavfi", "-i", "color=gray:s=480x270:r=12:d=8",
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=black:s=1920x1080:r=12:d={seconds}",
+                    "-f", "lavfi", "-i", f"testsrc2=s=360x152:r=12:d={seconds}", "-f", "lavfi", "-i", f"color=gray:s=480x270:r=12:d={seconds}",
                     "-filter_complex", graph, "-map", "[v]", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12",
                     str(path)], check=True)
 
@@ -108,7 +108,7 @@ def test_compare_takes_a_trimmed_start(tmp_path):
 def test_compare_fails_closed_on_a_file_it_cannot_read(tmp_path):
     bad = tmp_path / "bad.mp4"
     bad.write_bytes(b"not a video")
-    with pytest.raises(RuntimeError, match="coverage"):
+    with pytest.raises(RuntimeError, match="ffprobe failed"):
         sa.compare(bad, bad)
 
 
@@ -120,3 +120,94 @@ def test_run_refuses_a_mask_over_the_shared_screen(tmp_path):
     with pytest.raises(ValueError, match="of the shared screen"):
         rd.run(src, str(spec), [(0, 8)], tmp_path / "out", duration=8.0)
     assert not (tmp_path / "out" / "talk.redacted.mp4").exists()
+
+
+MASK = ",drawbox=x=200:y=260:w=1200:h=560:color=white:t=fill"
+
+
+@needs_ffmpeg
+def test_compare_refuses_a_copy_that_is_shorter_than_the_original(tmp_path):
+    original, short = tmp_path / "talk.mp4", tmp_path / "short.mp4"
+    _share_video(original, seconds=20)
+    _share_video(short)
+    with pytest.raises(ValueError, match="cut short"):
+        sa.compare(original, short)
+    assert sa.compare(original, short, seconds=8)  # a stated trim is fine
+
+
+@needs_ffmpeg
+def test_compare_refuses_a_file_cut_off_in_the_middle(tmp_path):
+    original, cut = tmp_path / "talk.mp4", tmp_path / "cut.mp4"
+    _share_video(original, seconds=20)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(original), "-c", "copy", "-movflags", "+faststart", str(cut)],
+                   check=True)
+    cut.write_bytes(cut.read_bytes()[: cut.stat().st_size // 2])  # still says it is 20 s long
+    with pytest.raises(RuntimeError, match="cut short or damaged|failed"):
+        sa.compare(original, cut)
+
+
+@needs_ffmpeg
+def test_compare_sees_a_mask_at_the_very_end(tmp_path):
+    original, masked = tmp_path / "talk.mp4", tmp_path / "masked.mp4"
+    _share_video(original)
+    _share_video(masked, MASK + ":enable='gte(t,4.5)'")
+    found = sa.too_much(sa.compare(original, masked), 0.4)
+    assert len(found) == 1 and found[0][0] == 6.0
+
+
+@needs_ffmpeg
+def test_share_areas_follow_the_share_ending_and_reach_the_end(tmp_path):
+    src = tmp_path / "talk.mp4"
+    _share_video(src, ",drawbox=x=0:y=0:w=1920:h=1080:color=gray:t=fill:enable='gte(t,5.2)'")
+    areas = sa.share_areas(src, 1920, 1080)
+    assert areas[0][0] == 0 and areas[-1][1] >= 8 and [bool(a[2]) for a in areas] == [True, False]
+    assert abs(areas[0][1] - 5.2) <= 0.5
+    last = sa.share_areas(src, 1920, 1080, start=7.8, end=8.0)
+    assert last[0][0] <= 7.8 and last[-1][1] >= 8
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("start, end", [(6.8, 8), (7.6, 8), (0, 1)])
+def test_run_measures_masks_at_the_edges_of_the_file(tmp_path, start, end):
+    src, spec = tmp_path / "talk.mp4", tmp_path / "boxes.json"
+    _share_video(src)
+    spec.write_text(json.dumps([{"start": 0, "end": 2, "box": [300, 300, 60, 20], "why": "word"},
+                                {"start": start, "end": end, "box": [200, 260, 1200, 560], "why": "whole app"}]))
+    with pytest.raises(ValueError, match="of the shared screen"):
+        rd.run(src, str(spec), [(0, 8)], tmp_path / "out", duration=8.0)
+
+
+@needs_ffmpeg
+def test_run_takes_one_word_in_the_last_half_second(tmp_path):
+    src, spec = tmp_path / "talk.mp4", tmp_path / "boxes.json"
+    _share_video(src)
+    spec.write_text(json.dumps([{"start": 7.6, "end": 8, "box": [300, 300, 60, 20], "why": "word"}]))
+    copy, _ = rd.run(src, str(spec), [(0, 8)], tmp_path / "out", duration=8.0)
+    assert copy.is_file()
+
+
+@needs_ffmpeg
+def test_a_copy_refused_after_the_read_back_loses_its_normal_name(tmp_path, monkeypatch):
+    src = tmp_path / "talk.mp4"
+    _share_video(src)
+    whole = Redaction(1, 5, (200, 260, 1200, 560), "found on reading back")
+    monkeypatch.setattr(rd, "detect", lambda *a, **k: [Redaction(1, 2, (300, 300, 60, 20), "word")])
+    monkeypatch.setattr(rd, "check_and_patch", lambda s, c, r, *a, **k: [*r, whole])
+    monkeypatch.setattr(rd, "pick_engine", lambda *a, **k: "vision", raising=False)
+    with pytest.raises(ValueError, match="of the shared screen"):
+        rd.run(src, "auto", [(0, 8)], tmp_path / "out", duration=8.0)
+    assert not (tmp_path / "out" / "talk.redacted.mp4").exists()
+
+
+def test_frames_does_not_hang_on_a_flood_of_errors(tmp_path, monkeypatch):
+    fake = tmp_path / "ffmpeg"
+    fake.write_text("#!/bin/sh\nhead -c 400000 /dev/zero >&2\nprintf abcd\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    assert list(sa._frames([], 4)) == [b"abcd"]
+
+
+def test_compare_refuses_a_useless_interval(tmp_path):
+    for every in (0, -1, 3):
+        with pytest.raises(ValueError, match="every"):
+            sa.compare(tmp_path / "a.mp4", tmp_path / "b.mp4", every=every)

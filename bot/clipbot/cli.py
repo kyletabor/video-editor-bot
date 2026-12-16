@@ -630,7 +630,7 @@ def cmd_check_redaction(a: argparse.Namespace) -> int:
 
 def cmd_check_coverage(a: argparse.Namespace) -> int:
     """Compare a masked copy or a finished cut with the original: how much of the shared screen is hidden (sharearea.py)."""
-    samples = sharemod.compare(a.original, a.video, offset=a.offset, every=a.every)
+    samples = sharemod.compare(a.original, a.video, offset=a.offset, every=a.every, seconds=a.seconds)
     shared = [s for s in samples if s.sharing]
     if not shared:
         print(f"coverage: no shared screen in {a.video}; the whole frame was measured")
@@ -801,8 +801,10 @@ def main(argv: list[str] | None = None) -> int:
     pcv.add_argument("--original", required=True, help="the unmasked recording")
     pcv.add_argument("--video", required=True, help="the masked copy, or a cut that only had its start or end trimmed")
     pcv.add_argument("--offset", type=float, default=0.0, help="the original's time, in seconds, at the video's 0:00 (default 0)")
+    pcv.add_argument("--seconds", type=float, default=None,
+                     help="how long the video is meant to be, when its end was trimmed; without it a shorter video is refused")
     pcv.add_argument("--every", type=float, default=sharemod.EVERY,
-                     help=f"seconds between the frames compared (default {sharemod.EVERY:g})")
+                     help=f"seconds between the frames compared (default and most: {sharemod.EVERY:g})")
     pcv.add_argument("--limit", type=float, default=redactmod.LARGE_SHARE,
                      help=f"largest share of the shared screen that may be hidden (default {redactmod.LARGE_SHARE:g})")
     pcv.set_defaults(fn=cmd_check_coverage)
