@@ -105,8 +105,8 @@ def match_name(text: str, people) -> str | None:
     OCR drops spaces and adds stray marks ("--Ramseyjamoul ."), so both are compared as bare
     letters: at least MATCH of the name's letters must be found in order in the tag. A wrong
     face is worse than no strip, so a partial match that starts or ends inside a longer word
-    is refused ("Theo Cole" is not Theo Cox, "Jonathan Berg" is not Jonathan Beer), and so is
-    one with a different letter in the middle ("Theo Fox", "Jonathan Bear"), while a
+    is refused ("Theo Vole" is not Theo Vox, "Jonathan Derg" is not Jonathan Deer), and so is
+    one with a different letter in the middle ("Theo Fox", "Jonathan Dear"), while a
     whole name with background letters stuck to it ("Thomas Halenacherpae") is kept; and when
     the tag says the person is presenting (the picture is their screen, not their face). A
     refused read costs nothing: the shot is read again, and a later shot can still name them.

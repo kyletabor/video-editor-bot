@@ -102,7 +102,11 @@ clipbot skill's "talk video standard". Don't change the look or timing without a
 - Each lane keeps its own dependency file inside its own folder. No shared root package file.
 - Rebase often: `git fetch origin && git rebase origin/main`. Resolve conflicts only in your
   own files. If a conflict touches the other lane, stop and comment on the task.
-- `main` has no branch protection (free private repo), so nothing technical stops a push to it. Don't.
+- `main` has no branch protection, so nothing technical stops a push to it. Don't.
+- This repo is public. Tests, examples, docs and assets use made-up guests, companies and recordings: never
+  a call guest's or other outside person's real name, title or company, and never a real recording. The two
+  builders' own names are fine. Real recordings and transcripts stay in a private data folder outside the repo,
+  found through local config; never commit them.
 - Once `make check` exists (task veb-uv0), it must pass before you open a PR.
 
 ## 5. Session start, and "sync"

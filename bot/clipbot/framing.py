@@ -26,7 +26,7 @@ the framing file overrides them wherever it says something.
       "theme": "aoi" | "out/talk/theme.json" | {"theme": "aoi", "episode": "04"}
                                                -> the renderer's look for cards, captions and labels
                                                   (themes.py); --theme overrides it
-      "people": {"Ramsey Jamoul": "Host, Art of Intelligence", "Theo Cox": "Founder, Example Code"}
+      "people": {"Ramsey Jamoul": "Host, Art of Intelligence", "Theo Vox": "Founder, Example Code"}
                                                -> a name strip (name + title) the first time each
                                                   person is on camera (namestrips.py, contract v1.5);
                                                   spelled as Meet shows them under each camera
