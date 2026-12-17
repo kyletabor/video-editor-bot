@@ -510,10 +510,18 @@ def sample_times(spans: list[tuple[float, float]], every: float = EVERY_SECONDS)
     return sorted(times)
 
 
+def seek(t: float) -> str:
+    """-ss for the frame at t. ffmpeg starts at the first frame at or after it, so a time rounded
+    up reads the next frame: with 3 decimals 1/24 s became 0.042 and one frame in three was never
+    read (Talk #3). A millisecond early is safe for every frame rate and for .mkv, whose frame
+    times are whole milliseconds."""
+    return f"{max(t - 0.001, 0):.6f}"
+
+
 def frame_args(source: str | Path, t: float, png: Path, thumb: Path, scale: int = OCR_SCALE) -> list[str]:
     """One frame at t: upscaled PNG for OCR, a small grey thumbnail to compare samples."""
     return [
-        "ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", f"{max(t, 0):.3f}", "-i", str(source),
+        "ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", seek(t), "-i", str(source),
         "-filter_complex", f"[0:v]split[a][b];[a]scale=iw*{scale}:ih*{scale}:flags=lanczos,format=gray[o];"
                            f"[b]scale={THUMB[0]}:{THUMB[1]}:flags=area,format=gray[s]",
         "-map", "[o]", "-frames:v", "1", str(png),
@@ -661,7 +669,7 @@ def tile_frame_args(source: str | Path, t: float, tiles: list[tuple[int, int, in
     graph += [f"[c{k}]crop={w}:{h}:{x}:{y},scale=iw*{scale}:ih*{scale}:flags=lanczos[o{k}]"
               for k, (x, y, w, h) in enumerate(tiles)]
     graph.append(f"[s0]scale={THUMB[0]}:{THUMB[1]}:flags=area,format=gray[s]")
-    args = ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", f"{max(t, 0):.3f}", "-i", str(source),
+    args = ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", seek(t), "-i", str(source),
             "-filter_complex", ";".join(graph)]
     for k, png in enumerate(pngs):
         args += ["-map", f"[o{k}]", "-frames:v", "1", str(png)]
@@ -782,7 +790,7 @@ def vision_words(png: Path, rect: tuple[int, int, int, int], *, tile: int = 0) -
 
 def thumb_args(source: str | Path, t: float, thumb: Path) -> list[str]:
     """Only the grey thumbnail at t: cheap enough to take many times over a scroll."""
-    return ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", f"{max(t, 0):.3f}", "-i", str(source),
+    return ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", seek(t), "-i", str(source),
             "-vf", f"scale={THUMB[0]}:{THUMB[1]}:flags=area,format=gray", "-frames:v", "1", "-f", "rawvideo", str(thumb)]
 
 
@@ -805,7 +813,7 @@ def refine(times: list[float], thumbs: list[bytes | None], take_thumbs, *, every
     added = 0
     while added < budget:
         mids = [(times[i] + times[i + 1]) / 2 for i in range(len(times) - 1)
-                if step * 1.5 < times[i + 1] - times[i] <= every + 0.01
+                if step + 1e-6 < times[i + 1] - times[i] <= every + 0.01
                 and changed_share(thumbs[i], thumbs[i + 1]) >= MOTION_SHARE]
         if not mids:
             break

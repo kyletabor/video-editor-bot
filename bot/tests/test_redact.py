@@ -243,7 +243,7 @@ def test_refine_adds_samples_only_where_the_screen_moved():
     extra = [t for t in times if t not in (0, 1, 2, 3, 4)]
     assert extra and all(2.0 < t < 3.0 for t in extra)  # only between the samples either side of the change
     edge = [b - a for a, b in zip(times, times[1:]) if picture(a) != picture(b)]
-    assert edge == [pytest.approx(1 / 32)]  # halved down to under 1.5 frames
+    assert edge == [pytest.approx(1 / 32)]  # halved until no frame fits in between
     capped, _ = rd.refine([0.0, 1.0], [still, moved], lambda ts: [moved for _ in ts], every=1.0, step=0.001, budget=3)
     assert len(capped) == 5  # the budget holds
 
@@ -702,3 +702,30 @@ def test_large_blurs_stays_fast_with_hundreds_of_big_boxes():
     t0 = time.perf_counter()
     assert rd.large_blurs(rs, 1920, 1080)
     assert time.perf_counter() - t0 < 2
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("name", ["count.mp4", "count.mkv"])  # .mkv keeps times in whole milliseconds
+def test_a_frame_time_reads_that_frame_and_not_the_next(tmp_path, name):
+    """Frame times were written with 3 decimals: 1/24 s became 0.042, past frame 1, so frame 2 was read
+    and frame 1 never was. One frame in three went unread in Talk #3's scrolls."""
+    video = tmp_path / name
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=192x108:r=24:d=2",
+                    "-vf", "format=gray,geq=lum='16+4*N'", "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p", str(video)], check=True)
+
+    def seen(args, out):
+        subprocess.run(args, check=True, capture_output=True)
+        return round((out.read_bytes()[5000] - 16) / 4)
+
+    out, png = tmp_path / "t.gray", tmp_path / "o.png"
+    assert [seen(rd.thumb_args(video, n / 24, out), out) for n in range(48)] == list(range(48))
+    tiles = [(0, 0, 192, 108)]
+    assert [seen(rd.tile_frame_args(video, n / 24, tiles, [png], out), out) for n in range(24)] == list(range(24))
+    assert [seen(rd.frame_args(video, n / 24, png, out), out) for n in range(24)] == list(range(24))
+
+
+@pytest.mark.parametrize("fps", [24, 25, 30])
+def test_refine_leaves_no_frame_unseen_while_the_screen_moves(fps, monkeypatch):
+    monkeypatch.setattr(rd, "changed_share", lambda a, b: 1.0)  # a scroll: no two samples look alike
+    times, _ = rd.refine([0.0, 1.0], [b"", b""], lambda ts: [b"" for _ in ts], every=1.0, step=1 / fps, budget=10 ** 4)
+    assert max(b - a for a, b in zip(times, times[1:])) <= 1 / fps + 1e-9
