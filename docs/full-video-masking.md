@@ -65,8 +65,8 @@ will be released later too.
 - Make one mask storyboard for the full cut. A clip's storyboard repeats only the items that show in the clip.
 
 Hiding item by item follows Kyle's 2026-12-17 masking rule: nothing is hidden unless it is on the talk's list, and
-whole areas of the screen are never hidden, with no exception for a screen that is private edge to edge: cut that
-stretch instead. Where that differs from the `keep` boxes above or from redaction.md, the newer rule wins.
+whole areas of the screen are never hidden. The rule names no exception for a screen that is private edge to edge, so
+ask Kyle or Ramsey about that stretch. Where that differs from the `keep` boxes above or from redaction.md, the newer rule wins.
 
 ## Workflow (decided 2026-12-11)
 
