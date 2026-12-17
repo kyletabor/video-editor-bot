@@ -1,7 +1,7 @@
 """clipbot CLI.
 
     uv run --project bot clipbot plan --source assets/demo-clip.mp4 \\
-        --request "the part where I question whether the clip bot will work" \\
+        --request "the part where I question whether the rooftop garden will work" \\
         --out out/demo/plan.json
     uv run --project bot clipbot outline --source talk.mp4 --out out/talk/outline.md
     uv run --project bot clipbot reel --source talk.mp4 --minutes 4 --out out/talk/plan.json --render

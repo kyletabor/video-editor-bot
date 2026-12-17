@@ -14,8 +14,8 @@
   },
   "clips": [
     {
-      "id": "clip-01-bad-hair",
-      "takeaway": "The bad-hair confession, minus the setup.",
+      "id": "clip-01-the-fence",
+      "takeaway": "The fence aside, minus the setup.",
       "segments": [
         { "start": 12.5, "end": 21.0 },
         { "start": 34.0, "end": 41.5 }
@@ -24,8 +24,8 @@
       "crop_focus": "speaker"
     },
     {
-      "id": "clip-02-getting-old",
-      "takeaway": "Getting old, in one line.",
+      "id": "clip-02-wrapping-up",
+      "takeaway": "Wrapping up, in one line.",
       "segments": [
         { "start": 55.0, "end": 70.0 }
       ],

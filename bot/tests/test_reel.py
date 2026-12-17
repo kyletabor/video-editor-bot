@@ -139,7 +139,7 @@ def test_tiny_target_still_yields_a_reel():
 
 def test_moments_from_specs_snaps_to_sentence_edges_and_keeps_order():
     """veb-t2b.19: 41 s is inside "Uh, yeah, I'm really questioning..." (cue 36-40 onwards) and
-    50.5 s inside "This might be a giant cluster..." which ends in cue 48-52: both edges move
+    50.5 s inside "This might be a giant soggy mess..." which ends in cue 48-52: both edges move
     OUTWARD to the cues those sentences begin and end in. Before, they snapped to the cue edge
     (40, 52) and the clip opened mid-sentence."""
     specs = [
@@ -386,7 +386,7 @@ def test_cli_reel_end_to_end_on_demo_clip(tmp_path, capsys):
 def test_cli_reel_with_moments_file_round_trip(tmp_path, capsys):
     moments = tmp_path / "moments.json"
     moments.write_text(json.dumps([
-        {"start": 41, "end": 50.5, "title": "Questioning the clip bot", "lines": ["Kyle's doubt", "Decision"]},
+        {"start": 41, "end": 50.5, "title": "Questioning the rooftop idea", "lines": ["Pat's doubt", "Decision"]},
         {"start": "0:00:20", "end": "0:00:37", "why": "Demo"},
     ]), encoding="utf-8")
     out = tmp_path / "plan.json"
@@ -395,8 +395,8 @@ def test_cli_reel_with_moments_file_round_trip(tmp_path, capsys):
     assert rc == 0
     plan = json.loads(out.read_text(encoding="utf-8"))
     validate(plan)
-    assert [c["card"]["title"] for c in plan["clips"]][0] == "Questioning the clip bot"
-    assert plan["clips"][0]["card"]["lines"] == ["Kyle's doubt", "Decision"]
+    assert [c["card"]["title"] for c in plan["clips"]][0] == "Questioning the rooftop idea"
+    assert plan["clips"][0]["card"]["lines"] == ["Pat's doubt", "Decision"]
     # 41-50.5 snaps to the sentences it cuts into (36-52); 20-37 to 20-44 ("Uh, yeah, I'm really
     # questioning..." ends in cue 40-44). They then share 36-44, so the later one in time starts where
     # the earlier ends: 44-52. --keep-fillers: one padded segment per clip.
