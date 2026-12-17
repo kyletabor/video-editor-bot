@@ -39,8 +39,10 @@ Collected from Kyle's video feedback up to 2026-12-15.
 
 ## Privacy (how: [redaction.md](redaction.md), [full-video-masking.md](full-video-masking.md))
 
-- **P1** On a shared screen, blur the private words, never the whole screen. Boxes over more than 40% of
-  the frame are refused, unless the screen really is private edge to edge (`--allow-large-blur`).
+- **P1** On a shared screen, blur the private words, never the whole screen. Masks over more than 40% of
+  **the shared screen** are refused, unless it really is private edge to edge (`--allow-large-blur`). The
+  share is measured on the screen itself, not the whole video: on Talk 3 the screen was 45% of the picture,
+  so a mask over nearly all of it passed the old rule.
 - **P2** Hide client and customer names, money amounts, personal details, record IDs, private URLs and passwords.
 - **P3** Keep bot names and avatars, tool names and generic task text readable.
 - **P4** Presenter and attendee names and faces are fine in member talk videos. This does not cover
@@ -48,7 +50,7 @@ Collected from Kyle's video feedback up to 2026-12-15.
 - **P5** Masks follow the text when the screen scrolls or changes. Cut a moment that can't be covered.
 
 In a full talk, `full-video-masking.md` may also black out the desktop **around** the shared content. That
-is not a P1 failure; covering the content itself is.
+counts toward P1's 40% too: when it goes over, show more of the desktop and blur its private words.
 
 ## Look and sound
 
@@ -66,6 +68,19 @@ is not a P1 failure; covering the content itself is.
 Go through the rules above one by one, on the rendered file. Reading the screen text by machine is not
 enough: also look at each distinct screen at full size. For a full talk, skip only
 C2, C4, C5, T2 and T3; the dated intro (C1), name strips (C3) and clean end (C6) still apply.
+
+**Required for every cut with a shared screen: measure what the masks hide.** Compare the masked copy with
+the original, frame by frame every 2 s. The render takes its picture from the masked copy, so this covers the cut:
+
+```bash
+uv run --project bot clipbot check-coverage --original talk.mp4 --video talk.redacted.mp4
+```
+
+For a finished full talk with only its start or end trimmed, give the finished file as `--video` and
+`--offset` (the original's time at its 0:00, in seconds), plus `--seconds` (its length) when the end is
+trimmed. A video shorter than expected is refused, so a cut-off file can't pass. Over 40% of the shared screen for 4 s or longer
+is a P1 **fix**; put the listed times in the verdict. The numbers are close estimates, so also look at the
+worst moment by eye.
 
 Give one verdict:
 

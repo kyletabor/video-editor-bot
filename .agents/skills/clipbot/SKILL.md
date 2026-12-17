@@ -149,9 +149,11 @@ private **words**, never the whole screen ([docs/redaction.md](../../../docs/red
 - Keep: the presenters' bots, their names and avatars, generic task and chat
   text ("Submit marketing by Friday"), product names, menus, the app's layout.
 - Hand-drawn boxes are word- or line-sized. The run refuses boxes covering
-  more than 40% of the frame; pass `--allow-large-blur` only for a screen
+  more than 40% of the shared screen; pass `--allow-large-blur` only for a screen
   that is private edge to edge, and say so in the report.
 - For a talk video, also check rules P1 to P5 in [docs/aoi-standard.md](../../../docs/aoi-standard.md).
+- Then run `clipbot check-coverage --original SOURCE --video REDACTED_COPY` (required: it fails when over 40%
+  of the shared screen is hidden).
 - Then run `clipbot check-redaction` and look at every distinct screen
   zoomed in: each sensitive word is gone, and the screen is still readable.
 

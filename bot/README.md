@@ -319,10 +319,12 @@ under one big blur shows nothing (Talk #5's first draft hid whole panes, bot
 names and all). [docs/redaction.md](../docs/redaction.md) is the rule, with
 examples of what to hide (people, clients, money, personal details, contact
 details, record links) and what to keep (the presenters' bots and their names,
-generic task text, the app's layout). A redactions file whose boxes cover more
-than 40% of the frame at once (`LARGE_SHARE`) is refused, with the time ranges
-named; `--allow-large-blur` applies it anyway, for a screen that really is
-private from edge to edge. `text` and `auto` only warn.
+generic task text, the app's layout). Boxes that cover more than 40% of the
+shared screen at once (`LARGE_SHARE`) are refused, with the time ranges named, in every
+mode; `--allow-large-blur` applies them anyway, for a screen that really is private from
+edge to edge. The shared screen is found in the picture (`sharearea.py`: the lit part left
+of Meet's speaker column); with nobody sharing, the whole frame counts. Talk #3's screen
+was 45% of the frame, so a mask over nearly all of it passed while the rule used the frame.
 
 Where two neighbouring samples differ a lot (a scroll, a page switch) the bot takes
 more samples in between, down to one frame apart, so a moving word is boxed where it is

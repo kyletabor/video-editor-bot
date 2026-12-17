@@ -48,17 +48,18 @@ videos:
   is the model to copy.
 - A hand-drawn `redactions.json` is for the few spots OCR can't read, like an image
   of text, and its boxes should be about the size of a word or a line. The run
-  **refuses** a file whose boxes cover more than 40% of the frame at once, and names
-  the time ranges. `--allow-large-blur` overrides this, but only for a screen that
+  **refuses** boxes, drawn or found, that cover more than 40% of the shared screen at once
+  (of the whole frame when nobody is sharing), and names the time ranges. `--allow-large-blur` overrides this, but only for a screen that
   is private from edge to edge, such as someone's personal inbox shown by accident.
-- `--redact text` blurs every line of text and only warns; it has the same problem
-  and is rarely the right choice for a reel.
+- `--redact text` blurs every line of text; it has the same problem, is held to the same
+  40%, and is rarely the right choice for a reel.
 
 ## Check by eye
 
 For a talk video, this is the privacy part (P1 to P5) of the checklist in [aoi-standard.md](aoi-standard.md).
 
-`clipbot check-redaction` reads the rendered reel back for anything still readable.
+`clipbot check-redaction` reads the rendered reel back for anything still readable, and
+`clipbot check-coverage` compares the masked copy with the original for a screen that is hidden too much.
 After that, look at each distinct screen at full size or zoomed in. Every sensitive
 word should be gone, and the screen should still be readable. A screen that is a grey
 smear fails the check, just as a readable client name does.

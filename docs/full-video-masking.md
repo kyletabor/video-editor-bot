@@ -54,6 +54,8 @@ of those stretches hasn't been confirmed. Check those stretches by eye.
   then cut clips from the trimmed file. Never cut a clip from the unmasked source.
 - Attendee names, faces and tiles stay visible in member talk videos (Kyle, 2026-12-14;
   [aoi-standard.md](aoi-standard.md) P4). Their email addresses and other contact details are still masked.
+- After rendering, run `clipbot check-coverage` against the original ([aoi-standard.md](aoi-standard.md),
+  "Checking a cut"). Blacked-out desktop counts: over 40% of the shared screen hidden is a fix.
 - After rendering, look at every `playbackCheck` frame and every mask edge at full size, as redaction.md says.
 - Captions and audio are not masked by this method. Review them separately before a public release.
 - Review copies go to the site's `review/ai-talk-N/` folder as `full-masked-vN.mp4` and `clip-K-vN.mp4`.

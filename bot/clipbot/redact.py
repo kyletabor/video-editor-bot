@@ -72,6 +72,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from . import sharearea
 from .speakers import parse_clock
 
 EVERY_SECONDS = 1.0  # sample spacing inside a reel's moments
@@ -91,7 +92,7 @@ SAME_FRAME_DIFF = 8  # a sample whose thumbnail differs by this much anywhere is
 CHECK_EVERY = 0.5  # seconds between the frames of the redacted copy that `run` reads back
 CHECK_SCALE = 4  # the check reads tiles larger than detection (3x): a reel enlarges the screen, and Talk #3's
 # reel showed a client's name that 3x reads of the blurred copy had missed
-LARGE_SHARE = 0.4  # boxes covering more of the frame than this at once hide how the tool works (Kyle, Talk #5)
+LARGE_SHARE = 0.4  # boxes covering more of the shared screen than this at once hide how the tool works (Kyle, Talks #5, #3)
 CHECK_ROUNDS = 2  # detect -> blur -> read the copy -> blur what is still readable, at most this often
 STILL_SHARE = 0.01  # under this share changed: the same screen (a speaker tile alone stays under it)
 REREAD_SECONDS = 3.0  # a still screen is OCR'd again this often; OCR misses differ frame to frame
@@ -279,11 +280,24 @@ def coverage(redactions: list[Redaction], width: int, height: int, *, grid: int 
 
 
 def large_blurs(redactions: list[Redaction], width: int, height: int,
-                share: float = LARGE_SHARE) -> list[tuple[float, float, float]]:
-    """The stretches where the blur covers more than `share` of the frame,
-    neighbours joined: (start, end, largest share in it)."""
+                share: float = LARGE_SHARE, areas: list[tuple[float, float, tuple | None]] | None = None,
+                ) -> list[tuple[float, float, float]]:
+    """The stretches where the blur covers more than `share` of the shared screen,
+    neighbours joined: (start, end, largest share in it). `areas` says where the shared
+    screen is and when (sharearea.share_areas); without it, or where it has no box, the
+    whole frame counts."""
+    parts = []
+    for a, b, area in areas or [(0.0, float("inf"), None)]:
+        x, y, w, h = area or (0, 0, width, height)
+        live = []
+        for r in redactions:
+            bx, by, bw, bh = r.box
+            x0, y0, x1, y1 = max(bx, x), max(by, y), min(bx + bw, x + w), min(by + bh, y + h)
+            if r.start < b and r.end > a and x1 > x0 and y1 > y0:
+                live.append(replace(r, start=max(r.start, a), end=min(r.end, b), box=(x0 - x, y0 - y, x1 - x0, y1 - y0)))
+        parts += coverage(live, w, h, share=share)
     out: list[tuple[float, float, float]] = []
-    for a, b, s in coverage(redactions, width, height, share=share):
+    for a, b, s in parts:
         if s <= share:
             continue
         if out and a <= out[-1][1]:
@@ -1027,10 +1041,10 @@ def run(source: str | Path, mode: str, spans: list[tuple[float, float]], out_dir
     copy next to it; returns (copy, redactions), copy None when nothing needed
     blurring (the plan then keeps the original).
 
-    A redactions file whose boxes cover more than LARGE_SHARE of the frame at
-    once is refused unless `allow_large`: on Talk #5 hand-drawn boxes over whole
+    Boxes covering more than LARGE_SHARE of the shared screen at once are refused
+    unless `allow_large`, whatever made them: on Talk #5 hand-drawn boxes over whole
     panes left nothing to see, where blurring the words (`auto` and terms) keeps
-    the screen readable. `text` and `auto` only warn."""
+    the screen readable. The list is written first, so a long OCR run is not lost."""
     info = video_info(source)
     terms = compile_terms(Path(terms_file).read_text(encoding="utf-8").splitlines()) if terms_file else []
     if mode in ("auto", "text"):
@@ -1040,16 +1054,6 @@ def run(source: str | Path, mode: str, spans: list[tuple[float, float]], out_dir
         if terms_file:
             log("redact: --redact-terms ignored: a redactions file is applied as written")
         redactions = load_redactions(mode, info.width, info.height, duration)
-    large = large_blurs(redactions, info.width, info.height)
-    if large:
-        where = "; ".join(f"{a:.1f}-{b:.1f} s ({s:.0%})" for a, b, s in large[:5])
-        more = f" and {len(large) - 5} more" if len(large) > 5 else ""
-        message = (f"redact: the blur covers more than {LARGE_SHARE:.0%} of the frame at {where}{more}. Blur the "
-                   "private words, not the screen: --redact auto with --redact-terms for names, clients and "
-                   "projects (docs/redaction.md)")
-        if mode not in ("auto", "text") and not allow_large:
-            raise ValueError(message + "; pass --allow-large-blur if a whole screen really is private")
-        log(message.replace("redact: ", "redact: warning: ", 1))
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     listing = out_dir / "redactions.json"
@@ -1063,12 +1067,36 @@ def run(source: str | Path, mode: str, spans: list[tuple[float, float]], out_dir
     log(f"redact: {len(redactions)} region(s) to blur{f' ({detail})' if detail else ''}; listed in {listing}")
     if not redactions:
         return None, []
+    # every span, not just where boxes are now: the read-back below can add boxes anywhere in them
+    ends = [*spans, *((r.start, r.end) for r in redactions)]
+    areas = sharearea.share_areas(source, info.width, info.height, start=max(0.0, min(a for a, _ in ends)),
+                                  end=max(b for _, b in ends))
+    refuse_large(redactions, info, areas, allow=allow_large, log=log)
     copy = redacted_path(source, out_dir)
     apply(source, redactions, copy, log=log)
     if mode == "auto":
         redactions = check_and_patch(source, copy, redactions, spans, info=info, terms=terms, ocr=ocr, log=log)
         write_redactions(listing, redactions)
+        try:
+            refuse_large(redactions, info, areas, allow=allow_large, log=log)  # the read-back added boxes
+        except ValueError:
+            copy.replace(copy.with_name(copy.stem + ".refused" + copy.suffix))  # no plan may pick it up
+            raise
     return copy, redactions
+
+
+def refuse_large(redactions: list[Redaction], info: VideoInfo, areas, *, allow: bool, log) -> None:
+    large = large_blurs(redactions, info.width, info.height, areas=areas)
+    if not large:
+        return
+    where = "; ".join(f"{a:.1f}-{b:.1f} s ({s:.0%})" for a, b, s in large[:5])
+    more = f" and {len(large) - 5} more" if len(large) > 5 else ""
+    message = (f"the blur covers more than {LARGE_SHARE:.0%} of the shared screen at {where}{more}. Blur the "
+               "private words, not the screen: --redact auto with --redact-terms for names, clients and "
+               "projects (docs/redaction.md)")
+    if not allow:
+        raise ValueError(f"redact: {message}; pass --allow-large-blur if a whole screen really is private")
+    log(f"redact: warning: {message}")
 
 
 def check_and_patch(source, copy: Path, redactions: list[Redaction], spans, *, info: VideoInfo, terms, ocr: str,
