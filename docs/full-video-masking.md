@@ -6,6 +6,8 @@ anything is released. Clips for review are cut **from the masked full video**, s
 
 ## The decision
 
+*Superseded in part on 2026-12-17: see "Mask once, on the full video" below.*
+
 Kyle and Ramsey compared the two approaches on 2026-12-11. Kyle: Ramsey's masking "was better".
 Ramsey's method is now the one both agents use for full videos.
 
@@ -47,6 +49,24 @@ Each talk gets one `Talk N - Mask plan.json`, in Ramsey's format. Times are stri
 
 Time outside every view isn't covered by this page. Ramsey's renderer runs on his machine, and its handling
 of those stretches hasn't been confirmed. Check those stretches by eye.
+
+## Mask once, on the full video (Kyle, 2026-12-17)
+
+Kyle: "If you're going to do masking, you should just do it once on the full video, and then you don't have to
+mask the cuts because the cuts already have it." This holds even when only a clip is wanted now: the full video
+will be released later too.
+
+- Read the whole talk's screen once, before any clip is masked. Skip frames where the screen did not change and
+  read every frame while it moves (scrolling, switching windows).
+- Decide per item, not per area: the text reader gives the words, then each distinct item gets hide, ask or
+  leave, with a short reason. Hide the item itself with a tight solid box on every frame it shows.
+- Kyle or Ramsey approves the list before a masked video is released. The storyboard is where they do it.
+- Keep one list per talk, in seconds of the raw recording, so any cut of that talk can use it.
+- Make one mask storyboard for the full cut. A clip's storyboard repeats only the items that show in the clip.
+
+Hiding item by item follows Kyle's 2026-12-17 masking rule: nothing is hidden unless it is on the talk's list, and
+whole areas of the screen are never hidden. The rule names no exception for a screen that is private edge to edge, so
+ask Kyle or Ramsey about that stretch. Where that differs from the `keep` boxes above or from redaction.md, the newer rule wins.
 
 ## Workflow (decided 2026-12-11)
 
