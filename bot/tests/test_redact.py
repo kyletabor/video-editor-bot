@@ -756,3 +756,36 @@ def test_sampling_one_frame_apart_reads_every_frame(fps):
     times = rd.sample_times([(0, 10)], every=1 / fps)  # the frame-by-frame read-back; 10 ms steps skipped some
     frames = {int(-(-(t - 0.001) * fps // 1)) for t in times}  # seek(): the first frame at or after t - 1 ms
     assert set(range(10 * fps)) <= frames
+
+
+@pytest.mark.parametrize("fps", [24, 25, 30, 60])
+@pytest.mark.parametrize("end", [2.005, 2.0, 1.98, 1.9583])
+def test_a_span_is_sampled_to_its_last_frame(fps, end):
+    last = max(n for n in range(200) if n / fps < end - 1e-6)
+    times = rd.sample_times([(0.3, end)], every=1, fps=fps)
+    assert int(-(-(times[-1] - 0.001) * fps // 1)) == last  # seek(): the first frame at or after t - 1 ms
+
+
+@needs_ffmpeg
+def test_detect_works_up_to_and_past_the_end_of_the_video(monkeypatch, tmp_path):
+    video = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=320x180:r=24:d=2",
+                    "-f", "lavfi", "-i", "sine=d=2.3", str(video)], check=True)
+    monkeypatch.setattr(rd, "resolve_ocr", lambda ocr: "tesseract")
+    monkeypatch.setattr(rd.shutil, "which", lambda name: "/bin/tesseract")
+    monkeypatch.setattr(rd, "parse_tsv", lambda tsv, scale=1.0: [])
+    real = subprocess.run
+    monkeypatch.setattr(rd.subprocess, "run", lambda a, **k: real(a, **k) if a[0] != "/bin/tesseract"
+                        else subprocess.CompletedProcess(a, 0, "", ""))
+    info = rd.video_info(video)
+    assert info.duration > 2.2 and info.picture_end == pytest.approx(2.0, abs=0.001)  # the mask track needs the longer one
+    took = []
+    thumb_args = rd.thumb_args
+    monkeypatch.setattr(rd, "thumb_args", lambda src, t, out: took.append(t) or thumb_args(src, t, out))
+    for end in (2.0, 2.04, 2.5):
+        took.clear()
+        rd.detect(video, [(0.5, end)], info=info)
+        assert max(took) == pytest.approx(47 / 24, abs=0.0002)  # the video's last frame
+        rd.leak_check(video, spans=[(0.5, end)])
+    with pytest.raises(RuntimeError, match="no picture"):
+        rd.detect(video, [(5, 6)], info=info)

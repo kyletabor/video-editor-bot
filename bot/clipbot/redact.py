@@ -461,13 +461,14 @@ class VideoInfo:
     height: int
     fps: float = 25.0
     duration: float | None = None
+    picture_end: float | None = None  # where the last frame ends; sound often runs a little longer
 
 
 def video_info(source: str | Path) -> VideoInfo:
     try:
         out = subprocess.run(
             ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-             "stream=width,height,avg_frame_rate,r_frame_rate:format=duration", "-of", "json", str(source)],
+             "stream=width,height,avg_frame_rate,r_frame_rate,start_time,duration:format=start_time,duration", "-of", "json", str(source)],
             check=True, capture_output=True, text=True,
         ).stdout
     except FileNotFoundError as e:
@@ -492,14 +493,19 @@ def video_info(source: str | Path) -> VideoInfo:
         duration = float(data.get("format", {}).get("duration"))
     except (TypeError, ValueError):
         duration = None
-    return VideoInfo(int(st["width"]), int(st["height"]), fps, duration)
+    try:  # on ffmpeg's clock, which starts at the file's first packet
+        picture_end = float(st["start_time"]) - float(data["format"]["start_time"]) + float(st["duration"])
+    except (KeyError, TypeError, ValueError):
+        picture_end = duration
+    return VideoInfo(int(st["width"]), int(st["height"]), fps, duration, picture_end)
 
 
 # ----------------------------------------------------------------- detection: sample + OCR
 
-def sample_times(spans: list[tuple[float, float]], every: float = EVERY_SECONDS) -> list[float]:
-    """Sample instants covering every span: its start, every `every` seconds, and
-    its end, deduplicated across touching spans."""
+def sample_times(spans: list[tuple[float, float]], every: float = EVERY_SECONDS,
+                 fps: float | None = None) -> list[float]:
+    """Sample instants covering every span: its start, every `every` seconds, and its end
+    (with `fps`, the last frame that starts before it), deduplicated across touching spans."""
     times: set[float] = set()
     for a, b in spans:
         if b <= a:
@@ -508,7 +514,8 @@ def sample_times(spans: list[tuple[float, float]], every: float = EVERY_SECONDS)
         while t < b:
             times.add(math.floor(t * 10000 + 1e-6) / 10000)  # never up: that skips the span's first frame
             t += every
-        times.add(math.floor(max(a, b - 0.05) * 10000 + 1e-6) / 10000)
+        end = (math.ceil(b * fps - 1e-3) - 1) / fps if fps else b - 0.05
+        times.add(math.floor(max(a, end) * 10000 + 1e-6) / 10000)
     return sorted(times)
 
 
@@ -878,7 +885,9 @@ def detect(source: str | Path, spans: list[tuple[float, float]], *, info: VideoI
     engine = resolve_ocr(ocr)
     tesseract = shutil.which("tesseract") if engine == "tesseract" else None
     tiles = tile_rects(info.width, info.height) if engine == "vision" else []
-    times = sample_times(spans, every)
+    if info.picture_end:  # nothing to read past the last frame
+        spans = [(a, min(b, info.picture_end)) for a, b in spans if a < info.picture_end] or spans
+    times = sample_times(spans, every, fps=info.fps)
     if not times:
         return []
     with tempfile.TemporaryDirectory(prefix="clipbot-redact-") as tmp:
@@ -933,6 +942,10 @@ def detect(source: str | Path, spans: list[tuple[float, float]], *, info: VideoI
             with ThreadPoolExecutor(max_workers=WORKERS) as pool:
                 base = len(times)
                 thumbs = list(pool.map(thumb_at, times))
+                read = [(t, th) for t, th in zip(times, thumbs) if th]  # sound can outlast the picture
+                if not read:
+                    raise RuntimeError(f"redact: no picture at {times[0]:.1f} s or later in the moments to check")
+                times, thumbs = [t for t, _ in read], [th for _, th in read]
                 times, thumbs = refine(times, thumbs, lambda ts: list(pool.map(thumb_at, ts)), every=every,
                                        step=1.0 / info.fps, budget=MAX_REFINE * base, log=log)
                 runs = stretches(times, thumbs, every)
@@ -984,10 +997,10 @@ def leak_check(video: str | Path, *, terms: list[re.Pattern[str]] = (), every: f
     a human still watches the reel before it is shared."""
     engine = resolve_ocr(ocr)
     info = video_info(video)
-    duration = info.duration or 0.0
+    duration = info.picture_end or info.duration or 0.0
     last = max(0.0, duration - 1.0 / info.fps)  # a seek to the very end returns no frame
     if spans:
-        times = [t for t in sample_times(spans, every) if t <= last]
+        times = [t for t in sample_times([(a, min(b, duration)) for a, b in spans], every, fps=info.fps) if t <= last + 0.001]
     else:
         times = [round(k * every, 3) for k in range(int(last / every) + 1)] if duration else [0.0]
     tiles = tile_rects(info.width, info.height) if engine == "vision" else []
