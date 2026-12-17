@@ -64,7 +64,7 @@ def test_cli_outline_on_demo_clip(tmp_path, capsys):
     rc = cli.main(["outline", "--source", str(DEMO_MP4), "--out", str(out)])
     assert rc == 0
     md = out.read_text(encoding="utf-8")
-    assert "[0:00:00] Kyle Tabor:" in md and "[0:00:30]" in md and "[0:01:00]" in md
+    assert "[0:00:00] Pat Sample:" in md and "[0:00:30]" in md and "[0:01:00]" in md
     stdout = capsys.readouterr().out
     assert "outline written" in stdout
     assert json.loads(stdout.split("clipbot reel --moments`):", 1)[1])  # skeleton printed after the note

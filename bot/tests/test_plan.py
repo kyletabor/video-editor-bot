@@ -75,7 +75,7 @@ def test_cli_end_to_end_on_demo_clip(tmp_path):
     out = tmp_path / "plan.json"
     rc = cli.main([
         "plan", "--source", str(DEMO),
-        "--request", "the part where I question whether Ramsey's clip bot idea will work",
+        "--request", "the part where I question whether the rooftop herb garden idea will work",
         "--max-seconds", "45", "--out", str(out),
     ])
     assert rc == 0
