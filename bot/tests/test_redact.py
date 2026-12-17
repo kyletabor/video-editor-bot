@@ -589,6 +589,7 @@ def test_leak_check_fails_closed_when_tesseract_fails(monkeypatch):
     monkeypatch.setattr(rd, "resolve_ocr", lambda ocr: "tesseract")
     monkeypatch.setattr(rd.shutil, "which", lambda name: "/bin/tesseract")
     monkeypatch.setattr(rd, "video_info", lambda v: rd.VideoInfo(64, 48, 25.0, 1.0))
+    monkeypatch.setattr(rd, "last_readable", lambda v, t, fps: t)
 
     def fake_run(args, **kw):
         if args[0] == "ffmpeg":
@@ -778,14 +779,48 @@ def test_detect_works_up_to_and_past_the_end_of_the_video(monkeypatch, tmp_path)
     monkeypatch.setattr(rd.subprocess, "run", lambda a, **k: real(a, **k) if a[0] != "/bin/tesseract"
                         else subprocess.CompletedProcess(a, 0, "", ""))
     info = rd.video_info(video)
-    assert info.duration > 2.2 and info.picture_end == pytest.approx(2.0, abs=0.001)  # the mask track needs the longer one
+    assert info.duration > 2.2  # the mask track needs the longer one
     took = []
     thumb_args = rd.thumb_args
     monkeypatch.setattr(rd, "thumb_args", lambda src, t, out: took.append(t) or thumb_args(src, t, out))
     for end in (2.0, 2.04, 2.5):
         took.clear()
         rd.detect(video, [(0.5, end)], info=info)
-        assert max(took) == pytest.approx(47 / 24, abs=0.0002)  # the video's last frame
+        last = rd.last_readable(video, 2.0, info.fps)
+        assert 46 / 24 + 0.001 < last <= 47 / 24 + 0.001  # seek() from here reads the video's last frame
+        assert last in took  # detect sampled it
         rd.leak_check(video, spans=[(0.5, end)])
     with pytest.raises(RuntimeError, match="no picture"):
         rd.detect(video, [(5, 6)], info=info)
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("name, late", [("v.mp4", 0), ("v.mp4", 0.142), ("v.mkv", 0), ("v.mkv", 0.142)])
+def test_the_last_frame_is_read_whenever_the_picture_starts_and_the_sound_ends(monkeypatch, tmp_path, name, late):
+    video = tmp_path / name  # sound from 0 to 4 s; 55 frames of picture, starting late
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=4", "-itsoffset", str(late),
+                    "-f", "lavfi", "-i", "testsrc=s=320x180:r=24", "-map", "0:a", "-map", "1:v", "-frames:v", "55",
+                    "-fps_mode", "passthrough", str(video)], check=True)
+    pts = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time",
+                          "-of", "csv=p=0", str(video)], check=True, capture_output=True, text=True).stdout.split()
+    end = max(float(p.strip(",")) for p in pts)
+    assert end == pytest.approx(late + 54 / 24, abs=0.02)
+    info = rd.video_info(video)
+    for t in (2.5, 4.0, 60.0):
+        last = rd.last_readable(video, t, info.fps)
+        assert end - 1 / 24 + 0.001 < last <= end + 0.002  # seek() from here reads the last frame and no earlier one
+    assert rd.last_readable(video, 1.0, info.fps) == 1.0
+    monkeypatch.setattr(rd, "resolve_ocr", lambda ocr: "tesseract")
+    monkeypatch.setattr(rd.shutil, "which", lambda name: "/bin/tesseract")
+    monkeypatch.setattr(rd, "parse_tsv", lambda tsv, scale=1.0: [])
+    real, took = subprocess.run, []
+    monkeypatch.setattr(rd.subprocess, "run", lambda a, **k: real(a, **k) if a[0] != "/bin/tesseract"
+                        else subprocess.CompletedProcess(a, 0, "", ""))
+    frame_args = rd.frame_args
+    monkeypatch.setattr(rd, "frame_args", lambda src, t, *a: took.append(t) or frame_args(src, t, *a))
+    for stop in (end + 1 / 24, 4.0, 9.0):
+        for read in (lambda: rd.detect(video, [(0.5, stop)], info=info), lambda: rd.leak_check(video, spans=[(0.5, stop)]),
+                     lambda: rd.leak_check(video)):
+            took.clear()
+            read()
+            assert end - 1 / 24 + 0.001 < max(took) <= end + 0.002

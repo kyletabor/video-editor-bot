@@ -461,14 +461,13 @@ class VideoInfo:
     height: int
     fps: float = 25.0
     duration: float | None = None
-    picture_end: float | None = None  # where the last frame ends; sound often runs a little longer
 
 
 def video_info(source: str | Path) -> VideoInfo:
     try:
         out = subprocess.run(
             ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-             "stream=width,height,avg_frame_rate,r_frame_rate,start_time,duration:format=start_time,duration", "-of", "json", str(source)],
+             "stream=width,height,avg_frame_rate,r_frame_rate:format=duration", "-of", "json", str(source)],
             check=True, capture_output=True, text=True,
         ).stdout
     except FileNotFoundError as e:
@@ -493,11 +492,7 @@ def video_info(source: str | Path) -> VideoInfo:
         duration = float(data.get("format", {}).get("duration"))
     except (TypeError, ValueError):
         duration = None
-    try:  # on ffmpeg's clock, which starts at the file's first packet
-        picture_end = float(st["start_time"]) - float(data["format"]["start_time"]) + float(st["duration"])
-    except (KeyError, TypeError, ValueError):
-        picture_end = duration
-    return VideoInfo(int(st["width"]), int(st["height"]), fps, duration, picture_end)
+    return VideoInfo(int(st["width"]), int(st["height"]), fps, duration)
 
 
 # ----------------------------------------------------------------- detection: sample + OCR
@@ -812,6 +807,32 @@ def changed_share(a: bytes | None, b: bytes | None) -> float:
     return sum(1 for x, y in zip(a, b) if abs(x - y) > MOTION_DELTA) / len(a)
 
 
+def last_readable(source: str | Path, t: float, fps: float) -> float:
+    """`t`, or when no frame starts at or after it, where the last frame starts (`seek` from there
+    reads it). Found by looking, because the file's own numbers miss it: sound can outlast the
+    picture, the picture can start late, an .mkv says only how long its longest track is, and a
+    last frame can be held on screen. A sample past it reads nothing, so up to a second at the
+    end went unread."""
+    def shown(at: float) -> bool:
+        with tempfile.TemporaryDirectory(prefix="clipbot-end-") as tmp:
+            thumb = Path(tmp) / "t.gray"
+            proc = subprocess.run(thumb_args(source, at, thumb), capture_output=True, text=True)
+            if proc.returncode:
+                raise RuntimeError(f"redact: could not read the frame at {at:.1f} s: "
+                                   f"{(proc.stderr.strip().splitlines() or ['no output'])[-1]}")
+            return thumb.is_file() and thumb.stat().st_size > 0
+
+    good, past, back = t, t, 1.0 / fps
+    while not shown(good):
+        if good <= 0:
+            raise RuntimeError(f"redact: no picture in {source}")
+        past, good, back = good, max(0.0, good - back), back * 2
+    while past - good > 0.5 / fps:
+        mid = (good + past) / 2
+        good, past = (mid, past) if shown(mid) else (good, mid)
+    return good
+
+
 def refine(times: list[float], thumbs: list[bytes | None], take_thumbs, *, every: float, step: float,
            budget: int, log=lambda msg: None) -> tuple[list[float], list[bytes | None]]:
     """Add samples where the picture moved between two neighbours (a scroll, a page
@@ -885,11 +906,16 @@ def detect(source: str | Path, spans: list[tuple[float, float]], *, info: VideoI
     engine = resolve_ocr(ocr)
     tesseract = shutil.which("tesseract") if engine == "tesseract" else None
     tiles = tile_rects(info.width, info.height) if engine == "vision" else []
-    if info.picture_end:  # nothing to read past the last frame
-        spans = [(a, min(b, info.picture_end)) for a, b in spans if a < info.picture_end] or spans
     times = sample_times(spans, every, fps=info.fps)
     if not times:
         return []
+    try:
+        last = last_readable(source, times[-1], info.fps)
+    except FileNotFoundError as e:
+        raise RuntimeError("ffmpeg not found on PATH") from e
+    if times[0] > last:
+        raise RuntimeError(f"redact: no picture at {times[0]:.1f} s or later in the moments to check")
+    times = sorted({min(t, last) for t in times})
     with tempfile.TemporaryDirectory(prefix="clipbot-redact-") as tmp:
         tmpdir = Path(tmp)
         counter = iter(range(10 ** 9))
@@ -942,10 +968,6 @@ def detect(source: str | Path, spans: list[tuple[float, float]], *, info: VideoI
             with ThreadPoolExecutor(max_workers=WORKERS) as pool:
                 base = len(times)
                 thumbs = list(pool.map(thumb_at, times))
-                read = [(t, th) for t, th in zip(times, thumbs) if th]  # sound can outlast the picture
-                if not read:
-                    raise RuntimeError(f"redact: no picture at {times[0]:.1f} s or later in the moments to check")
-                times, thumbs = [t for t, _ in read], [th for _, th in read]
                 times, thumbs = refine(times, thumbs, lambda ts: list(pool.map(thumb_at, ts)), every=every,
                                        step=1.0 / info.fps, budget=MAX_REFINE * base, log=log)
                 runs = stretches(times, thumbs, every)
@@ -997,12 +1019,11 @@ def leak_check(video: str | Path, *, terms: list[re.Pattern[str]] = (), every: f
     a human still watches the reel before it is shared."""
     engine = resolve_ocr(ocr)
     info = video_info(video)
-    duration = info.picture_end or info.duration or 0.0
-    last = max(0.0, duration - 1.0 / info.fps)  # a seek to the very end returns no frame
-    if spans:
-        times = [t for t in sample_times([(a, min(b, duration)) for a, b in spans], every, fps=info.fps) if t <= last + 0.001]
-    else:
-        times = [round(k * every, 3) for k in range(int(last / every) + 1)] if duration else [0.0]
+    end = info.duration or 0.0
+    times = sample_times(spans, every, fps=info.fps) if spans else [*(k * every for k in range(int(end / every) + 1)), end]
+    if times:  # a seek past the last frame returns nothing
+        last = last_readable(video, max(times), info.fps)
+        times = sorted({min(t, last) for t in times})
     tiles = tile_rects(info.width, info.height) if engine == "vision" else []
     tesseract = shutil.which("tesseract") if engine == "tesseract" else None
     seen: dict[tuple[str, str], tuple[float, str, str]] = {}
