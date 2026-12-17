@@ -233,7 +233,9 @@ def compare(original: str | Path, video: str | Path, *, offset: float = 0.0, eve
     n = cols * rows
     # original and copy come from one ffmpeg run, as [small original | small difference] side by side: the
     # difference is taken at full size, where blurred text still differs from sharp text
-    info = probe(original)
+    from .redact import video_info  # redact imports this module
+
+    info = video_info(original)
     w, h = info.width, info.height
 
     def pictures(path: str | Path, start: float) -> Iterator[bytes]:
