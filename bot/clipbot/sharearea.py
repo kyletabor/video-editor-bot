@@ -2,7 +2,7 @@
 
 The 40% rule (docs/redaction.md) used to compare the boxes with the whole video
 frame. In a Meet recording the shared screen is only part of that frame: on Talk #3
-it was 45%, so a mask over nearly all of Jeff's app stayed under 40% and passed
+it was 45%, so a mask over nearly all of Paul's app stayed under 40% and passed
 (Kyle, 2026-12-16: "90% of his screen is masked"). Here the shared screen is found
 in the picture, and everything is measured against it.
 
