@@ -222,3 +222,18 @@ def test_too_much_catches_a_four_second_mask_at_any_interval():
         for start in (2.0, 2.1, 2.9, 3.3):
             samples = [sa.Sample(k * every, 0.9 if start <= k * every < start + 4 else 0.0, True) for k in range(30)]
             assert sa.too_much(samples, 0.4, every=every), (every, start)
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("extra", [[], ["-output_ts_offset", "1.4"]])
+def test_compare_reads_the_last_picture(tmp_path, extra):
+    """A mask over the last half second only: the regular samples stop before it."""
+    paths = []
+    for name, more in (("talk", ""), ("masked", MASK + ":enable='gte(t,6.9)'")):
+        plain, moved = tmp_path / f"{name}.mp4", tmp_path / f"{name}.mkv"
+        _share_video(plain, more, seconds=7.4)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(plain), "-c", "copy", *extra, str(moved)], check=True)
+        paths.append(moved)
+    samples = sa.compare(*paths)
+    assert [s.t for s in samples[:4]] == [0, 2, 4, 6] and 7.0 < samples[-1].t < 7.4
+    assert samples[-1].hidden > 0.4 and not any(s.hidden > 0.4 for s in samples[:-1])

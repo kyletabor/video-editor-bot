@@ -24,7 +24,7 @@ Two uses:
 
 from __future__ import annotations
 
-import re
+import json
 import subprocess
 import tempfile
 from collections.abc import Iterator
@@ -106,25 +106,28 @@ def _expect(got: int, seconds: float, every: float, what: str) -> None:
         raise RuntimeError(f"coverage: read {got} of {need} frames of {what}: the file is cut short or damaged")
 
 
-def whole_length(path: str | Path) -> float:
-    """The video's length in seconds, checked against its last picture: a file cut off part way still
+def _ends(path: str | Path) -> tuple[float, float]:
+    """The video's length and the time of its last picture, in seconds. They must agree: a file cut off part way still
     states its full length and can be read without an ffmpeg error, so the length alone proves nothing."""
     length = probe(path).duration_seconds
-    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,dts_time",
-                          "-of", "csv=p=0", str(path)], capture_output=True, text=True).stdout
-    times = [float(v) for v in re.findall(r"-?\d+\.\d+", out)]
-    last = max(times, default=0.0)
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "packet=pts_time,dts_time:format=start_time", "-of", "json", str(path)],
+                         capture_output=True, text=True).stdout
+    info = json.loads(out or "{}")
+    times = [float(p.get("pts_time", p.get("dts_time", 0))) for p in info.get("packets", [])]
+    first = float(info.get("format", {}).get("start_time", 0))  # `-ss` counts from here
+    last = max(times, default=first) - first
     if length - last > END_SLACK:
         raise RuntimeError(f"coverage: {path} says it is {length:.1f} s long but its pictures stop at {last:.1f} s: "
                            "the file is cut short or damaged")
-    return length
+    return length, last
 
 
 def share_areas(source: str | Path, width: int, height: int, *, every: float = AREA_EVERY,
                 start: float = 0.0, end: float | None = None) -> list[tuple[float, float, Box | None]]:
     """(start, end, box in source pixels or None) covering [start, end] of `source`, neighbours
     with the same box joined. A box is the shared screen; None means nobody is sharing."""
-    length = whole_length(source)
+    length, _ = _ends(source)
     last = length if end is None else max(end, start)
     start = max(0.0, min(start, length - 2 * every))  # a range at the very end still needs a frame to look at
     cut = ["-ss", f"{start:.3f}", "-t", f"{last - start + every:.3f}"]
@@ -196,7 +199,8 @@ def compare(original: str | Path, video: str | Path, *, offset: float = 0.0, eve
     that ends before the original is refused unless `seconds` says how long it is meant to be."""
     if not 0 < every <= MAX_EVERY:
         raise ValueError(f"coverage: every must be over 0 and at most {MAX_EVERY:g} s")
-    rest, length = whole_length(original) - offset, whole_length(video)
+    (whole, last_o), (length, last_v) = _ends(original), _ends(video)
+    rest = whole - offset
     want = rest if seconds is None else seconds
     if offset < 0 or rest <= 0 or abs(length - want) > LENGTH_SLACK or want > rest + LENGTH_SLACK:
         raise ValueError(f"coverage: {video} is {length:.1f} s, but {want:.1f} s was expected ({rest:.1f} s of the original "
@@ -206,18 +210,29 @@ def compare(original: str | Path, video: str | Path, *, offset: float = 0.0, eve
     n = cols * rows
     # original and copy come from one ffmpeg run, as [small original | small difference] side by side: the
     # difference is taken at full size, where blurred text still differs from sharp text
-    graph = (f"[0:v:0]{_sampled(every)},format=gbrp,split[o1][o2];"
-             f"[1:v:0]{_sampled(every)},format=gbrp[c0];[c0][o1]scale2ref[c][o];"
-             f"[o][c]blend=all_mode=difference:shortest=1,format=gray,scale={cols}:{rows}:flags=area[d];"
-             f"[o2]format=gray,scale={cols}:{rows}:flags=area[s];[s][d]vstack=shortest=1[v]")
-    args = ["-ss", f"{offset:.3f}", "-i", str(original), "-i", str(video), "-filter_complex", graph, "-map", "[v]"]
-    out = []
-    for k, pair in enumerate(_frames(args, 2 * n)):
+    def pairs(at: float, pick: str) -> Iterator[bytes]:
+        graph = (f"[0:v:0]{pick}format=gbrp,split[o1][o2];[1:v:0]{pick}format=gbrp[c0];[c0][o1]scale2ref[c][o];"
+                 f"[o][c]blend=all_mode=difference:shortest=1,format=gray,scale={cols}:{rows}:flags=area[d];"
+                 f"[o2]format=gray,scale={cols}:{rows}:flags=area[s];[s][d]vstack=shortest=1[v]")
+        return _frames(["-ss", f"{offset + at:.3f}", "-i", str(original), "-ss", f"{at:.3f}", "-i", str(video),
+                        "-filter_complex", graph, "-map", "[v]", *([] if pick else ["-frames:v", "1"])], 2 * n)
+
+    def sample(t: float, pair: bytes) -> Sample:
         box = share_box(pair[:n])
-        out.append(Sample(k * every, hidden_share(pair[n:], box), box is not None))
+        return Sample(t, hidden_share(pair[n:], box), box is not None)
+
+    # no `tpad` here: with two inputs it crashes ffmpeg 7.0.2, so the last picture is read on its own
+    steps = f"setpts=PTS-STARTPTS,fps={1 / every:.6f}:start_time=0:round=up,"
+    out = [sample(k * every, pair) for k, pair in enumerate(pairs(0.0, steps))]
     if not out:
         raise RuntimeError(f"coverage: no frames to compare in {original} and {video}")
     _expect(len(out), min(length, rest), every, f"{original} and {video}")
+    end = min(last_o - offset, last_v) - 0.01
+    if end > out[-1].t:
+        tail = [sample(end, pair) for pair in pairs(end, "")]
+        if not tail:
+            raise RuntimeError(f"coverage: could not read the last picture of {original} and {video}")
+        out += tail
     return out
 
 
