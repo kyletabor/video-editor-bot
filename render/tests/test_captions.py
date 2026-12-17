@@ -241,9 +241,9 @@ def test_retime_trimmed_cue_keeps_only_the_speaker_tags_and_markers_of_surviving
 def test_retime_demo_clip_opening_cue_shows_only_the_words_after_the_cut():
     # assets/demo-clip.mp4 with contract/examples/one-clip-trim.json: the clip starts 2 s into
     # the 4 s Meet cue "Okay, this is a", so the burned caption opens on "is a".
-    cue = Cue(0, 4, "(Kyle Tabor)\nOkay, this is a")
+    cue = Cue(0, 4, "(Pat Sample)\nOkay, this is a")
     trimmed = retime([cue], [{"start": 2, "end": 30}])
-    assert trimmed == [Cue(0, 2, "(Kyle Tabor)\nis a")]
+    assert trimmed == [Cue(0, 2, "(Pat Sample)\nis a")]
     assert tidy_for_burn(trimmed) == [Cue(0, 2, "is a")]
 
 

@@ -2,17 +2,17 @@ from clipbot.captions import Cue, cues_to_srt, parse_srt
 
 SRT = """﻿1
 00:00:00,000 --> 00:00:04,000
-(Kyle Tabor)
+(Pat Sample)
 Okay, this is a
 
 2
 00:00:04,000 --> 00:00:08,000
-(Kyle Tabor)
-recording. Let's see how this works.
+(Pat Sample)
+sample. Let's see how this plays.
 
 3
 00:00:08,000 --> 00:00:08,000
-(Kyle Tabor)
+(Pat Sample)
 zero length, dropped
 
 4
@@ -24,7 +24,7 @@ no speaker line here
 def test_parse_basic_and_speaker():
     cues = parse_srt(SRT)
     assert [c.start for c in cues] == [0.0, 4.0, 64.5]
-    assert cues[0].speaker == "Kyle Tabor"
+    assert cues[0].speaker == "Pat Sample"
     assert cues[0].text == "Okay, this is a"
     assert cues[2].speaker is None
     assert cues[2].end == 68.25

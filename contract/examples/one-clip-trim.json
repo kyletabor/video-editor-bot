@@ -14,7 +14,7 @@
   "clips": [
     {
       "id": "clip-01-recording-test",
-      "takeaway": "Kyle tests a Meet recording to have a sample for the clip bot.",
+      "takeaway": "Pat tests a recording to have a sample for the clip bot.",
       "segments": [
         { "start": 2.0, "end": 30.0 }
       ]

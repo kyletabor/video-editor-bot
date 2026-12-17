@@ -31,7 +31,7 @@ def test_summarize_ffprobe_json():
 
 def test_build_plan_validates_against_contract():
     info = SourceInfo("assets/demo-clip.mp4", 72.0, True, True, 0)
-    plan = build_plan(info, [Window(36.0, 52.0, 9.0, "Questioning whether the clip bot idea will work.", (9, 10, 11, 12))], "out/demo")
+    plan = build_plan(info, [Window(36.0, 52.0, 9.0, "Questioning whether the rooftop idea will work.", (9, 10, 11, 12))], "out/demo")
     validate(plan, load_schema())
     assert plan["clips"][0]["id"].startswith("clip-01-")
     assert plan["output"]["aspect"] == "16:9"

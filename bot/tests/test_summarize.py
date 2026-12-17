@@ -4,11 +4,11 @@ from tests.test_select import DEMO
 
 
 def test_sentences_join_across_cues_and_keep_start_time():
-    cues = [Cue(0, 4, "Okay, this is a", "K"), Cue(4, 8, "recording. Let's see how this works.", "K")]
+    cues = [Cue(0, 4, "Okay, this is a", "K"), Cue(4, 8, "sample. Let's see how this plays.", "K")]
     s = sentences(cues)
-    assert s[0].text == "Okay, this is a recording."
+    assert s[0].text == "Okay, this is a sample."
     assert s[0].start == 0
-    assert s[1].text == "Let's see how this works."
+    assert s[1].text == "Let's see how this plays."
     assert s[1].start == 4
 
 
@@ -26,7 +26,7 @@ def test_executive_summary_picks_substantive_sentences():
     picked = executive_summary(DEMO, n=3)
     assert 1 <= len(picked) <= 3
     joined = " ".join(p.text for p in picked).lower()
-    assert "clip bot" in joined or "agents" in joined or "define" in joined
+    assert "rooftop" in joined or "hoses" in joined or "decide" in joined
     # ordered by time
     assert [p.start for p in picked] == sorted(p.start for p in picked)
 

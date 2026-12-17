@@ -34,8 +34,8 @@
         {
           "title": "What you'll learn",
           "lines": [
-            "Why the recording format matters",
-            "Whether a clip bot can work at all"
+            "Why the fence matters",
+            "Whether a rooftop garden can work at all"
           ],
           "seconds": 5
         }
@@ -44,7 +44,7 @@
         {
           "title": "Takeaways",
           "lines": [
-            "Test the format before the bot",
+            "Check the hoses reach first",
             "Doubt is fine; write the goal down"
           ],
           "seconds": 6
@@ -65,8 +65,8 @@
   },
   "clips": [
     {
-      "id": "clip-01-can-we-use-this-for-our-video-bot",
-      "takeaway": "Can we use this recording for our video bot?",
+      "id": "clip-01-can-we-plant-tomatoes-along-the-fence",
+      "takeaway": "Can we plant tomatoes along the fence?",
       "segments": [
         {
           "start": 16.0,
@@ -74,16 +74,16 @@
         }
       ],
       "card": {
-        "title": "Can we use this for our video bot?",
+        "title": "Can we plant tomatoes along the fence?",
         "lines": [
-          "Kyle tests the recording format"
+          "Pat sketches the balcony garden"
         ],
         "seconds": 3
       }
     },
     {
-      "id": "clip-02-questioning-the-clip-bot-idea",
-      "takeaway": "I'm really questioning whether Ramsey's idea for a video clip bot is going to work.",
+      "id": "clip-02-questioning-the-rooftop-idea",
+      "takeaway": "I'm really questioning whether the rooftop idea for a herb garden is going to work.",
       "segments": [
         {
           "start": 36.0,

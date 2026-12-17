@@ -4,31 +4,31 @@ from clipbot.select import best_windows, keywords, score_cue
 # 18 four-second cues, like a Meet recording
 DEMO = [
     Cue(0, 4, "Okay, this is a"),
-    Cue(4, 8, "recording. Let's see how this works. Here is my"),
-    Cue(8, 12, "lovely uh let's see if this works. No. No. Oh. Oh, here's my"),
-    Cue(12, 16, "lovely sailboat. Um I'm just trying to see what"),
-    Cue(16, 20, "format that this this uh video comes out in. And then"),
-    Cue(20, 24, "can we use this for our video bot? Can we turn this into"),
-    Cue(24, 28, "like we had like a dubstep beat? Look at my hair. My hair's all messed"),
-    Cue(28, 32, "up. I should shower more often. Uh, but you know, that's enough"),
-    Cue(32, 36, "honesty. I don't think that needs to get out in public. Uh, what"),
-    Cue(36, 40, "else? Uh, yeah, I'm really questioning whether Ramsay's idea"),
-    Cue(40, 44, "for a video clip bot is going to work. This might be a"),
-    Cue(44, 48, "giant cluster f*** cuz like I don't know how we're going to get our"),
-    Cue(48, 52, "agents to work together. I also"),
-    Cue(52, 56, "don't even know how to define what is"),
-    Cue(56, 60, "good for an output for a video clip. So,"),
+    Cue(4, 8, "sample. Let's see how this plays. Here is my"),
+    Cue(8, 12, "little uh let's see if this loads. No. No. Oh. Oh, here's my"),
+    Cue(12, 16, "little garden. Um I'm just trying to see what"),
+    Cue(16, 20, "colour that this this uh fence comes out in. And then"),
+    Cue(20, 24, "can we plant tomatoes along the fence? Can we turn this into"),
+    Cue(24, 28, "like we had like a little orchard? Look at my boots. My boots are all caked"),
+    Cue(28, 32, "up. I should clean them more often. Uh, but you know, that's enough"),
+    Cue(32, 36, "detail. I don't think that needs to go in the notes. Uh, what"),
+    Cue(36, 40, "else? Uh, yeah, I'm really questioning whether the rooftop idea"),
+    Cue(40, 44, "for a herb garden is going to work. This might be a"),
+    Cue(44, 48, "giant soggy mess cuz like I don't know how we're going to get our"),
+    Cue(48, 52, "hoses to reach that far. I also"),
+    Cue(52, 56, "don't even know how to decide what is"),
+    Cue(56, 60, "good for a harvest for a small garden. So,"),
     Cue(60, 64, "that will be interesting. Um, yeah. Well,"),
-    Cue(64, 68, "with that, let's uh let's stop recording and see what format this comes out"),
+    Cue(64, 68, "with that, let's uh let's stop recording and see what shape this comes out"),
     Cue(68, 72, "in."),
 ]
 
 
 def test_keywords_strips_stopwords_command_words_and_stems():
-    kws = keywords("the part where I question whether Ramsey's clip bot idea will work")
-    assert "question" in kws and "bot" in kws and "work" in kws
+    kws = keywords("the part where I question whether the rooftop herb garden idea will work")
+    assert "question" in kws and "garden" in kws and "work" in kws
     assert "the" not in kws and "where" not in kws
-    assert "clip" not in kws and "part" not in kws  # task words, not topic words
+    assert "part" not in kws and "clip" not in keywords("a clip about the garden")  # task words, not topic words
 
 
 def test_command_words_are_not_topic_evidence():
@@ -49,22 +49,22 @@ def test_overlapping_cues_never_produce_overlapping_clips():
 
 
 def test_score_prefers_keyword_hits_and_penalizes_filler():
-    kws = keywords("clip bot")
+    kws = keywords("herb garden")
     assert score_cue(DEMO[10], kws) > score_cue(DEMO[0], kws)
     filler = Cue(0, 4, "uh um uh um like you know")
     assert score_cue(filler, kws) < 0
 
 
 def test_demo_request_finds_the_questioning_bit():
-    w = best_windows(DEMO, "the part where I question whether Ramsey's clip bot idea will work", 15, 45)
+    w = best_windows(DEMO, "the part where I question whether the rooftop herb garden idea will work", 15, 45)
     assert len(w) == 1
     assert 15 <= w[0].duration <= 45
     assert w[0].start <= 36 <= w[0].end and w[0].start <= 48 <= w[0].end  # covers 36-48
-    assert "clip bot" in w[0].takeaway.lower() or "questioning" in w[0].takeaway.lower()
+    assert "rooftop" in w[0].takeaway.lower() or "questioning" in w[0].takeaway.lower()
 
 
 def test_windows_respect_bounds_and_do_not_overlap():
-    ws = best_windows(DEMO, "hair shower honesty video bot agents", 15, 30, max_clips=2)
+    ws = best_windows(DEMO, "boots clean detail tomatoes hoses", 15, 30, max_clips=2)
     assert 1 <= len(ws) <= 2
     for w in ws:
         assert 15 <= w.duration <= 30
@@ -73,8 +73,8 @@ def test_windows_respect_bounds_and_do_not_overlap():
 
 
 def test_short_matching_core_is_padded_to_min_length():
-    """'hair'/'shower' only span 24-32s; the clip must still reach the 15s minimum."""
-    ws = best_windows(DEMO, "my hair and showering", 15, 30)
+    """'boots'/'clean' only span 24-32s; the clip must still reach the 15s minimum."""
+    ws = best_windows(DEMO, "my boots and cleaning", 15, 30)
     assert len(ws) == 1
     assert ws[0].start <= 24 and ws[0].end >= 32
     assert 15 <= ws[0].duration <= 30
@@ -82,7 +82,7 @@ def test_short_matching_core_is_padded_to_min_length():
 
 def test_tight_core_is_not_padded():
     """When the matched core already meets the minimum, no unrelated cues are added."""
-    ws = best_windows(DEMO, "the part where I question whether Ramsey's clip bot idea will work", 15, 45)
+    ws = best_windows(DEMO, "the part where I question whether the rooftop herb garden idea will work", 15, 45)
     assert (ws[0].start, ws[0].end) == (36, 52)
 
 
@@ -117,7 +117,7 @@ def test_clean_text_drops_the_comma_a_removed_filler_leaves_after_a_period():
     from clipbot.select import clean_text
     from clipbot.summarize import sentences
 
-    assert clean_text("I should shower more often. Uh, but you know, that's enough honesty.") == \
-        "I should shower more often. but, that's enough honesty."
-    texts = [s.text for s in sentences([Cue(0, 4, "I should shower more often. Uh, but you know, that's enough honesty.")])]
-    assert texts == ["I should shower more often.", "but, that's enough honesty."]
+    assert clean_text("I should clean them more often. Uh, but you know, that's enough detail.") == \
+        "I should clean them more often. but, that's enough detail."
+    texts = [s.text for s in sentences([Cue(0, 4, "I should clean them more often. Uh, but you know, that's enough detail.")])]
+    assert texts == ["I should clean them more often.", "but, that's enough detail."]

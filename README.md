@@ -124,7 +124,7 @@ card and the clip's takeaway; `lines` (up to 4) are the card's text. Every
 and writes a one-clip plan; `clipbot summarize` writes the Markdown summary alone.
 
 ```bash
-uv run --project bot clipbot plan --source assets/demo-clip.mp4 --request "the part where I question whether the clip bot will work" --summary --out out/one-clip/plan.json
+uv run --project bot clipbot plan --source assets/demo-clip.mp4 --request "the part where I question whether the rooftop garden will work" --summary --out out/one-clip/plan.json
 uv run --project render cliprender out/one-clip/plan.json --root .
 uv run --project bot clipbot summarize --source assets/demo-clip.mp4 --out out/one-clip/summary.md
 ```
