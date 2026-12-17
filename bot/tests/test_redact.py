@@ -741,9 +741,18 @@ def test_refine_says_so_when_the_budget_leaves_frames_unread(monkeypatch):
         said = []
         rd.refine([0.0, 1.0], [b"", b""], lambda ts: [b"" for _ in ts], every=1.0, step=1 / 24, budget=budget, log=said.append)
         return said
-    assert left(7) and left(8)  # 7 is used up exactly at the end of a pass
+    # 7 runs out at the end of a pass, 8 inside one, 0 before the first: told once, with what is left
+    assert [len(left(b)) for b in (0, 7, 8, 30)] == [1, 1, 1, 1]
+    assert "8 gap(s)" in left(7)[0] and "1 gap(s)" in left(0)[0]
     assert left(31) == []  # one frame apart everywhere
 
 
 def test_the_sampling_budget_covers_a_screen_that_scrolls_half_the_time():
     assert rd.MAX_REFINE * 2 >= 31  # a moving second at 24-30 fps takes 31 extra samples
+
+
+@pytest.mark.parametrize("fps", [24, 25, 30, 60])
+def test_sampling_one_frame_apart_reads_every_frame(fps):
+    times = rd.sample_times([(0, 10)], every=1 / fps)  # the frame-by-frame read-back; 10 ms steps skipped some
+    frames = {int(-(-(t - 0.001) * fps // 1)) for t in times}  # seek(): the first frame at or after t - 1 ms
+    assert set(range(10 * fps)) <= frames
