@@ -59,6 +59,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -96,7 +97,8 @@ LARGE_SHARE = 0.4  # boxes covering more of the shared screen than this at once 
 CHECK_ROUNDS = 2  # detect -> blur -> read the copy -> blur what is still readable, at most this often
 STILL_SHARE = 0.01  # under this share changed: the same screen (a speaker tile alone stays under it)
 REREAD_SECONDS = 3.0  # a still screen is OCR'd again this often; OCR misses differ frame to frame
-MAX_REFINE = 3  # extra samples where the screen moved, at most this many per regular sample
+MAX_REFINE = 16  # extra samples where the screen moved, at most this many per regular sample: a moving second
+# takes 31 to reach every frame, so this covers a screen that moves half the time; `refine` logs any shortfall
 WORKERS = 4
 BLUR_RADIUS = 20  # luma box radius, 3 passes: a 7-60 px word comes out as a smudge
 ENCODE = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"]
@@ -504,7 +506,7 @@ def sample_times(spans: list[tuple[float, float]], every: float = EVERY_SECONDS)
             continue
         t = a
         while t < b:
-            times.add(round(t, 2))
+            times.add(math.floor(t * 100 + 1e-6) / 100)  # never up: that skips the span's first frame
             t += every
         times.add(round(max(a, b - 0.05), 2))
     return sorted(times)
@@ -811,20 +813,19 @@ def refine(times: list[float], thumbs: list[bytes | None], take_thumbs, *, every
     places; a blur from 0 to 2 s at the first place leaves the second readable (Talk #3:
     a client's name showed for a second mid-scroll)."""
     added = 0
-    while added < budget:
+    while True:
         mids = [(times[i] + times[i + 1]) / 2 for i in range(len(times) - 1)
                 if step + 1e-6 < times[i + 1] - times[i] <= every + 0.01
                 and changed_share(thumbs[i], thumbs[i + 1]) >= MOTION_SHARE]
-        if not mids:
-            break
         if len(mids) > budget - added:
-            log(f"redact: the screen moved more than the sampling budget covers; "
-                f"{len(mids) - (budget - added)} gap(s) stay at {every:g} s or coarser (raise --every density)")
+            log(f"redact: the screen moved more than the sampling budget covers; frames in "
+                f"{len(mids) - (budget - added)} gap(s) stay unread (sample more often with a smaller --every)")
             mids = mids[:budget - added]
+        if not mids:
+            return times, thumbs
         merged = sorted(zip(times + mids, thumbs + take_thumbs(mids)), key=lambda p: p[0])
         times, thumbs = [t for t, _ in merged], [th for _, th in merged]
         added += len(mids)
-    return times, thumbs
 
 
 def stretches(times: list[float], thumbs: list[bytes | None], every: float) -> list[tuple[int, int]]:

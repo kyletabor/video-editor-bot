@@ -729,3 +729,21 @@ def test_refine_leaves_no_frame_unseen_while_the_screen_moves(fps, monkeypatch):
     monkeypatch.setattr(rd, "changed_share", lambda a, b: 1.0)  # a scroll: no two samples look alike
     times, _ = rd.refine([0.0, 1.0], [b"", b""], lambda ts: [b"" for _ in ts], every=1.0, step=1 / fps, budget=10 ** 4)
     assert max(b - a for a, b in zip(times, times[1:])) <= 1 / fps + 1e-9
+
+
+def test_a_span_is_sampled_from_its_first_frame():
+    assert rd.sample_times([(10 + 4 / 24, 12)], every=1)[0] <= 10 + 4 / 24  # 10.17 read the frame after it
+
+
+def test_refine_says_so_when_the_budget_leaves_frames_unread(monkeypatch):
+    monkeypatch.setattr(rd, "changed_share", lambda a, b: 1.0)
+    def left(budget):
+        said = []
+        rd.refine([0.0, 1.0], [b"", b""], lambda ts: [b"" for _ in ts], every=1.0, step=1 / 24, budget=budget, log=said.append)
+        return said
+    assert left(7) and left(8)  # 7 is used up exactly at the end of a pass
+    assert left(31) == []  # one frame apart everywhere
+
+
+def test_the_sampling_budget_covers_a_screen_that_scrolls_half_the_time():
+    assert rd.MAX_REFINE * 2 >= 31  # a moving second at 24-30 fps takes 31 extra samples
