@@ -59,6 +59,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -96,7 +97,8 @@ LARGE_SHARE = 0.4  # boxes covering more of the shared screen than this at once 
 CHECK_ROUNDS = 2  # detect -> blur -> read the copy -> blur what is still readable, at most this often
 STILL_SHARE = 0.01  # under this share changed: the same screen (a speaker tile alone stays under it)
 REREAD_SECONDS = 3.0  # a still screen is OCR'd again this often; OCR misses differ frame to frame
-MAX_REFINE = 3  # extra samples where the screen moved, at most this many per regular sample
+MAX_REFINE = 16  # extra samples where the screen moved, at most this many per regular sample: a moving second
+# takes 31 to reach every frame at up to 32 fps, so this covers a screen that moves half the time; `refine` logs any shortfall
 WORKERS = 4
 BLUR_RADIUS = 20  # luma box radius, 3 passes: a 7-60 px word comes out as a smudge
 ENCODE = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"]
@@ -495,25 +497,35 @@ def video_info(source: str | Path) -> VideoInfo:
 
 # ----------------------------------------------------------------- detection: sample + OCR
 
-def sample_times(spans: list[tuple[float, float]], every: float = EVERY_SECONDS) -> list[float]:
-    """Sample instants covering every span: its start, every `every` seconds, and
-    its end, deduplicated across touching spans."""
+def sample_times(spans: list[tuple[float, float]], every: float = EVERY_SECONDS,
+                 fps: float | None = None) -> list[float]:
+    """Sample instants covering every span: its start, every `every` seconds, and its end
+    (with `fps`, the last frame that starts before it), deduplicated across touching spans."""
     times: set[float] = set()
     for a, b in spans:
         if b <= a:
             continue
         t = a
         while t < b:
-            times.add(round(t, 2))
+            times.add(math.floor(t * 10000 + 1e-6) / 10000)  # never up: that skips the span's first frame
             t += every
-        times.add(round(max(a, b - 0.05), 2))
+        end = (math.ceil(b * fps - 1e-3) - 1) / fps if fps else b - 0.05
+        times.add(math.floor(max(a, end) * 10000 + 1e-6) / 10000)
     return sorted(times)
+
+
+def seek(t: float) -> str:
+    """-ss for the frame at t. ffmpeg starts at the first frame at or after it, so a time rounded
+    up reads the next frame: with 3 decimals 1/24 s became 0.042 and one frame in three was never
+    read (Talk #3). A millisecond early is safe for every frame rate and for .mkv, whose frame
+    times are whole milliseconds."""
+    return f"{max(t - 0.001, 0):.6f}"
 
 
 def frame_args(source: str | Path, t: float, png: Path, thumb: Path, scale: int = OCR_SCALE) -> list[str]:
     """One frame at t: upscaled PNG for OCR, a small grey thumbnail to compare samples."""
     return [
-        "ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", f"{max(t, 0):.3f}", "-i", str(source),
+        "ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", seek(t), "-i", str(source),
         "-filter_complex", f"[0:v]split[a][b];[a]scale=iw*{scale}:ih*{scale}:flags=lanczos,format=gray[o];"
                            f"[b]scale={THUMB[0]}:{THUMB[1]}:flags=area,format=gray[s]",
         "-map", "[o]", "-frames:v", "1", str(png),
@@ -661,7 +673,7 @@ def tile_frame_args(source: str | Path, t: float, tiles: list[tuple[int, int, in
     graph += [f"[c{k}]crop={w}:{h}:{x}:{y},scale=iw*{scale}:ih*{scale}:flags=lanczos[o{k}]"
               for k, (x, y, w, h) in enumerate(tiles)]
     graph.append(f"[s0]scale={THUMB[0]}:{THUMB[1]}:flags=area,format=gray[s]")
-    args = ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", f"{max(t, 0):.3f}", "-i", str(source),
+    args = ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", seek(t), "-i", str(source),
             "-filter_complex", ";".join(graph)]
     for k, png in enumerate(pngs):
         args += ["-map", f"[o{k}]", "-frames:v", "1", str(png)]
@@ -782,7 +794,7 @@ def vision_words(png: Path, rect: tuple[int, int, int, int], *, tile: int = 0) -
 
 def thumb_args(source: str | Path, t: float, thumb: Path) -> list[str]:
     """Only the grey thumbnail at t: cheap enough to take many times over a scroll."""
-    return ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", f"{max(t, 0):.3f}", "-i", str(source),
+    return ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", seek(t), "-i", str(source),
             "-vf", f"scale={THUMB[0]}:{THUMB[1]}:flags=area,format=gray", "-frames:v", "1", "-f", "rawvideo", str(thumb)]
 
 
@@ -795,6 +807,32 @@ def changed_share(a: bytes | None, b: bytes | None) -> float:
     return sum(1 for x, y in zip(a, b) if abs(x - y) > MOTION_DELTA) / len(a)
 
 
+def last_readable(source: str | Path, t: float, fps: float) -> float:
+    """`t`, or when no frame starts at or after it, where the last frame starts (`seek` from there
+    reads it). Found by looking, because the file's own numbers miss it: sound can outlast the
+    picture, the picture can start late, an .mkv says only how long its longest track is, and a
+    last frame can be held on screen. A sample past it reads nothing, so up to a second at the
+    end went unread."""
+    def shown(at: float) -> bool:
+        with tempfile.TemporaryDirectory(prefix="clipbot-end-") as tmp:
+            thumb = Path(tmp) / "t.gray"
+            proc = subprocess.run(thumb_args(source, at, thumb), capture_output=True, text=True)
+            if proc.returncode:
+                raise RuntimeError(f"redact: could not read the frame at {at:.1f} s: "
+                                   f"{(proc.stderr.strip().splitlines() or ['no output'])[-1]}")
+            return thumb.is_file() and thumb.stat().st_size > 0
+
+    good, past, back = t, t, 1.0 / fps
+    while not shown(good):
+        if good <= 0:
+            raise RuntimeError(f"redact: no picture in {source}")
+        past, good, back = good, max(0.0, good - back), back * 2
+    while past - good > 0.5 / fps:
+        mid = (good + past) / 2
+        good, past = (mid, past) if shown(mid) else (good, mid)
+    return good
+
+
 def refine(times: list[float], thumbs: list[bytes | None], take_thumbs, *, every: float, step: float,
            budget: int, log=lambda msg: None) -> tuple[list[float], list[bytes | None]]:
     """Add samples where the picture moved between two neighbours (a scroll, a page
@@ -803,20 +841,19 @@ def refine(times: list[float], thumbs: list[bytes | None], take_thumbs, *, every
     places; a blur from 0 to 2 s at the first place leaves the second readable (Talk #3:
     a client's name showed for a second mid-scroll)."""
     added = 0
-    while added < budget:
+    while True:
         mids = [(times[i] + times[i + 1]) / 2 for i in range(len(times) - 1)
-                if step * 1.5 < times[i + 1] - times[i] <= every + 0.01
+                if step + 1e-6 < times[i + 1] - times[i] <= every + 0.01
                 and changed_share(thumbs[i], thumbs[i + 1]) >= MOTION_SHARE]
-        if not mids:
-            break
-        if len(mids) > budget - added:
-            log(f"redact: the screen moved more than the sampling budget covers; "
-                f"{len(mids) - (budget - added)} gap(s) stay at {every:g} s or coarser (raise --every density)")
-            mids = mids[:budget - added]
+        if mids and added >= budget:
+            log(f"redact: the screen moved more than the sampling budget covers; frames in {len(mids)} gap(s) "
+                f"stay unread (a smaller sample spacing reads more)")
+        if not mids or added >= budget:
+            return times, thumbs
+        mids = mids[:budget - added]
         merged = sorted(zip(times + mids, thumbs + take_thumbs(mids)), key=lambda p: p[0])
         times, thumbs = [t for t, _ in merged], [th for _, th in merged]
         added += len(mids)
-    return times, thumbs
 
 
 def stretches(times: list[float], thumbs: list[bytes | None], every: float) -> list[tuple[int, int]]:
@@ -869,9 +906,16 @@ def detect(source: str | Path, spans: list[tuple[float, float]], *, info: VideoI
     engine = resolve_ocr(ocr)
     tesseract = shutil.which("tesseract") if engine == "tesseract" else None
     tiles = tile_rects(info.width, info.height) if engine == "vision" else []
-    times = sample_times(spans, every)
+    times = sample_times(spans, every, fps=info.fps)
     if not times:
         return []
+    try:
+        last = last_readable(source, times[-1], info.fps)
+    except FileNotFoundError as e:
+        raise RuntimeError("ffmpeg not found on PATH") from e
+    if times[0] > last:
+        raise RuntimeError(f"redact: no picture at {times[0]:.1f} s or later in the moments to check")
+    times = sorted({min(t, last) for t in times})
     with tempfile.TemporaryDirectory(prefix="clipbot-redact-") as tmp:
         tmpdir = Path(tmp)
         counter = iter(range(10 ** 9))
@@ -975,12 +1019,11 @@ def leak_check(video: str | Path, *, terms: list[re.Pattern[str]] = (), every: f
     a human still watches the reel before it is shared."""
     engine = resolve_ocr(ocr)
     info = video_info(video)
-    duration = info.duration or 0.0
-    last = max(0.0, duration - 1.0 / info.fps)  # a seek to the very end returns no frame
-    if spans:
-        times = [t for t in sample_times(spans, every) if t <= last]
-    else:
-        times = [round(k * every, 3) for k in range(int(last / every) + 1)] if duration else [0.0]
+    end = info.duration or 0.0
+    times = sample_times(spans, every, fps=info.fps) if spans else [*(k * every for k in range(int(end / every) + 1)), end]
+    if times:  # a seek past the last frame returns nothing
+        last = last_readable(video, max(times), info.fps)
+        times = sorted({min(t, last) for t in times})
     tiles = tile_rects(info.width, info.height) if engine == "vision" else []
     tesseract = shutil.which("tesseract") if engine == "tesseract" else None
     seen: dict[tuple[str, str], tuple[float, str, str]] = {}

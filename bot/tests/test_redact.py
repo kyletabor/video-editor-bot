@@ -243,7 +243,7 @@ def test_refine_adds_samples_only_where_the_screen_moved():
     extra = [t for t in times if t not in (0, 1, 2, 3, 4)]
     assert extra and all(2.0 < t < 3.0 for t in extra)  # only between the samples either side of the change
     edge = [b - a for a, b in zip(times, times[1:]) if picture(a) != picture(b)]
-    assert edge == [pytest.approx(1 / 32)]  # halved down to under 1.5 frames
+    assert edge == [pytest.approx(1 / 32)]  # halved until no frame fits in between
     capped, _ = rd.refine([0.0, 1.0], [still, moved], lambda ts: [moved for _ in ts], every=1.0, step=0.001, budget=3)
     assert len(capped) == 5  # the budget holds
 
@@ -589,6 +589,7 @@ def test_leak_check_fails_closed_when_tesseract_fails(monkeypatch):
     monkeypatch.setattr(rd, "resolve_ocr", lambda ocr: "tesseract")
     monkeypatch.setattr(rd.shutil, "which", lambda name: "/bin/tesseract")
     monkeypatch.setattr(rd, "video_info", lambda v: rd.VideoInfo(64, 48, 25.0, 1.0))
+    monkeypatch.setattr(rd, "last_readable", lambda v, t, fps: t)
 
     def fake_run(args, **kw):
         if args[0] == "ffmpeg":
@@ -702,3 +703,124 @@ def test_large_blurs_stays_fast_with_hundreds_of_big_boxes():
     t0 = time.perf_counter()
     assert rd.large_blurs(rs, 1920, 1080)
     assert time.perf_counter() - t0 < 2
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("name", ["count.mp4", "count.mkv"])  # .mkv keeps times in whole milliseconds
+def test_a_frame_time_reads_that_frame_and_not_the_next(tmp_path, name):
+    """Frame times were written with 3 decimals: 1/24 s became 0.042, past frame 1, so frame 2 was read
+    and frame 1 never was. One frame in three went unread in Talk #3's scrolls."""
+    video = tmp_path / name
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=192x108:r=24:d=2",
+                    "-vf", "format=gray,geq=lum='16+4*N'", "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p", str(video)], check=True)
+
+    def seen(args, out):
+        subprocess.run(args, check=True, capture_output=True)
+        return round((out.read_bytes()[5000] - 16) / 4)
+
+    out, png = tmp_path / "t.gray", tmp_path / "o.png"
+    assert [seen(rd.thumb_args(video, n / 24, out), out) for n in range(48)] == list(range(48))
+    tiles = [(0, 0, 192, 108)]
+    assert [seen(rd.tile_frame_args(video, n / 24, tiles, [png], out), out) for n in range(24)] == list(range(24))
+    assert [seen(rd.frame_args(video, n / 24, png, out), out) for n in range(24)] == list(range(24))
+
+
+@pytest.mark.parametrize("fps", [24, 25, 30])
+def test_refine_leaves_no_frame_unseen_while_the_screen_moves(fps, monkeypatch):
+    monkeypatch.setattr(rd, "changed_share", lambda a, b: 1.0)  # a scroll: no two samples look alike
+    times, _ = rd.refine([0.0, 1.0], [b"", b""], lambda ts: [b"" for _ in ts], every=1.0, step=1 / fps, budget=10 ** 4)
+    assert max(b - a for a, b in zip(times, times[1:])) <= 1 / fps + 1e-9
+
+
+def test_a_span_is_sampled_from_its_first_frame():
+    assert rd.sample_times([(10 + 4 / 24, 12)], every=1)[0] <= 10 + 4 / 24  # 10.17 read the frame after it
+
+
+def test_refine_says_so_when_the_budget_leaves_frames_unread(monkeypatch):
+    monkeypatch.setattr(rd, "changed_share", lambda a, b: 1.0)
+    def left(budget):
+        said = []
+        rd.refine([0.0, 1.0], [b"", b""], lambda ts: [b"" for _ in ts], every=1.0, step=1 / 24, budget=budget, log=said.append)
+        return said
+    # 7 runs out at the end of a pass, 8 inside one, 0 before the first: told once, with what is left
+    assert [len(left(b)) for b in (0, 7, 8, 30)] == [1, 1, 1, 1]
+    assert "8 gap(s)" in left(7)[0] and "1 gap(s)" in left(0)[0]
+    assert left(31) == []  # one frame apart everywhere
+
+
+def test_the_sampling_budget_covers_a_screen_that_scrolls_half_the_time():
+    assert rd.MAX_REFINE * 2 >= 31  # a moving second at 24-30 fps takes 31 extra samples
+
+
+@pytest.mark.parametrize("fps", [24, 25, 30, 60])
+def test_sampling_one_frame_apart_reads_every_frame(fps):
+    times = rd.sample_times([(0, 10)], every=1 / fps)  # the frame-by-frame read-back; 10 ms steps skipped some
+    frames = {int(-(-(t - 0.001) * fps // 1)) for t in times}  # seek(): the first frame at or after t - 1 ms
+    assert set(range(10 * fps)) <= frames
+
+
+@pytest.mark.parametrize("fps", [24, 25, 30, 60])
+@pytest.mark.parametrize("end", [2.005, 2.0, 1.98, 1.9583])
+def test_a_span_is_sampled_to_its_last_frame(fps, end):
+    last = max(n for n in range(200) if n / fps < end - 1e-6)
+    times = rd.sample_times([(0.3, end)], every=1, fps=fps)
+    assert int(-(-(times[-1] - 0.001) * fps // 1)) == last  # seek(): the first frame at or after t - 1 ms
+
+
+@needs_ffmpeg
+def test_detect_works_up_to_and_past_the_end_of_the_video(monkeypatch, tmp_path):
+    video = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=320x180:r=24:d=2",
+                    "-f", "lavfi", "-i", "sine=d=2.3", str(video)], check=True)
+    monkeypatch.setattr(rd, "resolve_ocr", lambda ocr: "tesseract")
+    monkeypatch.setattr(rd.shutil, "which", lambda name: "/bin/tesseract")
+    monkeypatch.setattr(rd, "parse_tsv", lambda tsv, scale=1.0: [])
+    real = subprocess.run
+    monkeypatch.setattr(rd.subprocess, "run", lambda a, **k: real(a, **k) if a[0] != "/bin/tesseract"
+                        else subprocess.CompletedProcess(a, 0, "", ""))
+    info = rd.video_info(video)
+    assert info.duration > 2.2  # the mask track needs the longer one
+    took = []
+    thumb_args = rd.thumb_args
+    monkeypatch.setattr(rd, "thumb_args", lambda src, t, out: took.append(t) or thumb_args(src, t, out))
+    for end in (2.0, 2.04, 2.5):
+        took.clear()
+        rd.detect(video, [(0.5, end)], info=info)
+        last = rd.last_readable(video, 2.0, info.fps)
+        assert 46 / 24 + 0.001 < last <= 47 / 24 + 0.001  # seek() from here reads the video's last frame
+        assert last in took  # detect sampled it
+        rd.leak_check(video, spans=[(0.5, end)])
+    with pytest.raises(RuntimeError, match="no picture"):
+        rd.detect(video, [(5, 6)], info=info)
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("name, late", [("v.mp4", 0), ("v.mp4", 0.142), ("v.mkv", 0), ("v.mkv", 0.142)])
+def test_the_last_frame_is_read_whenever_the_picture_starts_and_the_sound_ends(monkeypatch, tmp_path, name, late):
+    video = tmp_path / name  # sound from 0 to 4 s; 55 frames of picture, starting late
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=4", "-itsoffset", str(late),
+                    "-f", "lavfi", "-i", "testsrc=s=320x180:r=24", "-map", "0:a", "-map", "1:v", "-frames:v", "55",
+                    "-fps_mode", "passthrough", str(video)], check=True)
+    pts = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time",
+                          "-of", "csv=p=0", str(video)], check=True, capture_output=True, text=True).stdout.split()
+    end = max(float(p.strip(",")) for p in pts)
+    assert end == pytest.approx(late + 54 / 24, abs=0.02)
+    info = rd.video_info(video)
+    for t in (2.5, 4.0, 60.0):
+        last = rd.last_readable(video, t, info.fps)
+        assert end - 1 / 24 + 0.001 < last <= end + 0.002  # seek() from here reads the last frame and no earlier one
+    assert rd.last_readable(video, 1.0, info.fps) == 1.0
+    monkeypatch.setattr(rd, "resolve_ocr", lambda ocr: "tesseract")
+    monkeypatch.setattr(rd.shutil, "which", lambda name: "/bin/tesseract")
+    monkeypatch.setattr(rd, "parse_tsv", lambda tsv, scale=1.0: [])
+    real, took = subprocess.run, []
+    monkeypatch.setattr(rd.subprocess, "run", lambda a, **k: real(a, **k) if a[0] != "/bin/tesseract"
+                        else subprocess.CompletedProcess(a, 0, "", ""))
+    frame_args = rd.frame_args
+    monkeypatch.setattr(rd, "frame_args", lambda src, t, *a: took.append(t) or frame_args(src, t, *a))
+    for stop in (end + 1 / 24, 4.0, 9.0):
+        for read in (lambda: rd.detect(video, [(0.5, stop)], info=info), lambda: rd.leak_check(video, spans=[(0.5, stop)]),
+                     lambda: rd.leak_check(video)):
+            took.clear()
+            read()
+            assert end - 1 / 24 + 0.001 < max(took) <= end + 0.002
