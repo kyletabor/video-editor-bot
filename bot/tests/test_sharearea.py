@@ -235,5 +235,5 @@ def test_compare_reads_the_last_picture(tmp_path, extra):
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(plain), "-c", "copy", *extra, str(moved)], check=True)
         paths.append(moved)
     samples = sa.compare(*paths)
-    assert [s.t for s in samples[:4]] == [0, 2, 4, 6] and 7.0 < samples[-1].t < 7.4
+    assert [s.t for s in samples] == [0, 2, 4, 6, 8]  # 8: the last picture, held
     assert samples[-1].hidden > 0.4 and not any(s.hidden > 0.4 for s in samples[:-1])
