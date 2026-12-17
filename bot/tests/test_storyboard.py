@@ -55,12 +55,12 @@ def test_music_is_described_per_scene_so_a_sting_on_every_slide_shows():
 
 def test_dialogue_and_speakers_come_from_the_kept_spans_only():
     scenes = sb.scenes_of(PLAN)
-    cues = [Cue(9, 15, "kept words", "Jeff Weiner"), Cue(15, 20, "cut words", "Kyle Tabor"),
+    cues = [Cue(9, 15, "kept words", "Paul Hanson"), Cue(15, 20, "cut words", "Kyle Tabor"),
             Cue(20, 22, "more kept", "Ramsey Jamoul"), Cue(30, 35, "second clip", None)]
     words = [Word(11, 11.5, "hello"), Word(16, 17, "dropped"), Word(21, 21.5, "there")]
     sb.attach_dialogue(scenes, cues, words)
     first, second = scenes[4], scenes[6]
-    assert first.quote == "hello there" and first.speakers == ["Jeff Weiner", "Ramsey Jamoul"]
+    assert first.quote == "hello there" and first.speakers == ["Paul Hanson", "Ramsey Jamoul"]
     sb.attach_dialogue(scenes, cues)  # no word timings: the captions that overlap
     assert scenes[6].quote == "second clip" and scenes[6].speakers == []
 
@@ -87,7 +87,7 @@ def test_page_has_every_scene_the_strip_notes_and_escapes_text():
 
 
 def test_tile_name_pattern_accepts_names_not_ui_text():
-    assert sb.NAME.match("Jeff Weiner") and sb.NAME.match("Ramsey Jamoul")
+    assert sb.NAME.match("Paul Hanson") and sb.NAME.match("Ramsey Jamoul")
     assert not sb.NAME.match("localhost:8787") and not sb.NAME.match("you")
 
 

@@ -228,7 +228,7 @@ def image_uri(path: str | None) -> str | None:
     return f"data:image/{kind};base64," + base64.b64encode(Path(path).read_bytes()).decode()
 
 
-NAME = re.compile(r"^[A-Z][a-z]+(?: [A-Z][a-zA-Z'-]+){1,2}$")  # "Jeff Weiner": a Meet tile's name label
+NAME = re.compile(r"^[A-Z][a-z]+(?: [A-Z][a-zA-Z'-]+){1,2}$")  # "Paul Hanson": a Meet tile's name label
 
 
 def tile_name(source: str | Path, t: float, box: tuple[int, int, int, int] | None) -> str | None:

@@ -38,7 +38,7 @@ TRUNCATED_CARDS = [
         "Two agents, one repo: let them coordinate through the code, not through you",
         (
             (
-                "Jeff Weiner asked how the two agents will interact. Kyle contrasts it with the"
+                "Paul Hanson asked how the two agents will interact. Kyle contrasts it with the"
                 " usual one-agent-does-everything flow."
             ),
             (
@@ -51,7 +51,7 @@ TRUNCATED_CARDS = [
         "Split the work by ownership, then the other agent reviews before anything merges",
         (
             (
-                "Jeff asked how the bots divided the work. Ramsey's Codex agent proposed this"
+                "Paul asked how the bots divided the work. Ramsey's Codex agent proposed this"
                 " protocol at the start; both bots follow it."
             ),
             (

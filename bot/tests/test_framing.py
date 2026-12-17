@@ -35,7 +35,7 @@ TALK2 = {
     "outro": {
         "title": "Next: Pipeline AI Talk #3",
         "lines": [
-            "Jeff Weiner's personal operating system. Friday, Oct 2, 12:00 PT",
+            "Paul Hanson's personal operating system. Friday, Oct 2, 12:00 PT",
             "Talk #2 recorded Sep 25, 2026 with Kyle Tabor and Ramsey Jamoul",
             "Rendered by the clip bot built in this session",
         ],
